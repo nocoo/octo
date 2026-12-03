@@ -13,7 +13,7 @@
 		"mdast-util-to-string": "^4.0.0",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
-		"react-force-graph-2d": "^1.29.0",
+		"react-force-graph-2d": "^1.29.3",
 		"react-markdown": "^10.1.0",
 		"react-router": "8.5.3",
 		"recharts": "^3.11.3",
