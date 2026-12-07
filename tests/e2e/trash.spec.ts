@@ -12,10 +12,9 @@ async function moveToTrash(page: Page, title: string): Promise<void> {
 	await checkbox.click();
 	await expect(checkbox).toBeChecked();
 	await page.getByRole("button", { name: "移入回收站", exact: true }).click();
-	await page
-		.getByRole("alertdialog")
-		.getByRole("button", { name: "移入回收站", exact: true })
-		.click();
+	const confirmation = page.getByRole("alertdialog");
+	await confirmation.getByRole("button", { name: "移入回收站", exact: true }).click();
+	await expect(confirmation).not.toBeVisible();
 	await expect(row).toHaveCount(0);
 }
 
