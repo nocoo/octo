@@ -71,6 +71,7 @@ describe("Worker build identity", () => {
 		expect(worker.entrypoint).toBe("src/server/index.ts");
 		const viteConfig = await readFile("apps/web/vite.config.ts", "utf8");
 		expect(viteConfig).toContain(".cloudflare/build-info.ts");
+		expect(viteConfig).toContain('enforce: "pre"');
 		const workflow = await readFile(".github/workflows/quality-slots.yml", "utf8");
 		expect(workflow).toContain("b1-build:");
 		expect(workflow).toContain("bun run build");

@@ -13,6 +13,7 @@ const generatedBuildInfo = resolve(repoRoot, ".cloudflare/build-info.ts");
 function buildInfoPlugin(): Plugin {
 	return {
 		name: "octo-build-info",
+		enforce: "pre",
 		apply: "build",
 		resolveId(source, importer) {
 			if (
