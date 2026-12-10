@@ -5,14 +5,11 @@ import type { DemoMemory, DemoSpace } from "./seed-demo-data";
 
 vi.mock("node:fs", () => ({ readFileSync: vi.fn() }));
 
-const config = `name = "octo"
-[[d1_databases]]
-binding = "DB"
-database_name = "octo-db"
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "octo-files"
-`;
+const config = JSON.stringify({
+	name: "octo",
+	d1: [{ binding: "DB", name: "octo-db", id: "ea0b54d7-4853-4a5b-9128-405d8aaf97da" }],
+	r2: [{ binding: "FILES", name: "octo-files" }],
+});
 const spaces: DemoSpace[] = [{ slug: "demo-test", name: "Demo", description: "Synthetic demo" }];
 const memories: DemoMemory[] = [
 	{
@@ -66,7 +63,7 @@ describe("local demo seed", () => {
 			trashed: 1,
 		});
 		for (const request of calls) {
-			expect(new URL(request.url).origin).toBe("http://127.0.0.1:37059");
+			expect(new URL(request.url).origin).toBe("http://127.0.0.1:7059");
 			expect(request.redirect).toBe("error");
 			expect(request.headers.get("Origin")).toBe("https://octo.dev.hexly.ai");
 			expect(request.signal).toBeDefined();
@@ -178,21 +175,34 @@ describe("seed config and entrypoint", () => {
 		expect(() => assertLocalSeedConfig(config)).not.toThrow();
 	});
 	it.each([
-		"invalid toml [",
-		config.replace('name = "octo"', 'name = "other"'),
-		`${config}\nremote = ${"true"}`,
-		`${config}\n[[vectorize]]\nbinding = "VEC"`,
-		`routes = []\n${config}`,
-		'name = "octo"',
-		config.replace('binding = "DB"', 'binding = "OTHER"'),
-		config.replace('binding = "FILES"', 'binding = "OTHER"'),
-		config.replace('database_name = "octo-db"', 'database_name = "other"'),
-		config.replace('bucket_name = "octo-files"', 'bucket_name = "other"'),
-		config.split("[[r2_buckets]]")[0],
-		`${config}\n[[d1_databases]]\nbinding = "EXTRA"`,
-		`${config}\n[[r2_buckets]]\nbinding = "EXTRA"`,
-	])("rejects unsafe config: %s", (toml) => {
-		expect(() => assertLocalSeedConfig(String(toml))).toThrow();
+		"invalid json {",
+		JSON.stringify({ ...JSON.parse(config), name: "other" }),
+		JSON.stringify({ ...JSON.parse(config), dev: { ["remote"]: true } }),
+		JSON.stringify({ ...JSON.parse(config), vectorize: [{ binding: "VEC" }] }),
+		JSON.stringify({ ...JSON.parse(config), routes: [] }),
+		JSON.stringify({ ...JSON.parse(config), domains: ["octo.hexly.ai"] }),
+		JSON.stringify({ name: "octo" }),
+		JSON.stringify({ ...JSON.parse(config), d1: [{ binding: "OTHER", name: "octo-db" }] }),
+		JSON.stringify({ ...JSON.parse(config), r2: [{ binding: "OTHER", name: "octo-files" }] }),
+		JSON.stringify({ ...JSON.parse(config), d1: [{ binding: "DB", name: "other" }] }),
+		JSON.stringify({ ...JSON.parse(config), r2: [{ binding: "FILES", name: "other" }] }),
+		JSON.stringify({ name: "octo", d1: [{ binding: "DB", name: "octo-db" }] }),
+		JSON.stringify({
+			...JSON.parse(config),
+			d1: [
+				{ binding: "DB", name: "octo-db" },
+				{ binding: "EXTRA", name: "extra" },
+			],
+		}),
+		JSON.stringify({
+			...JSON.parse(config),
+			r2: [
+				{ binding: "FILES", name: "octo-files" },
+				{ binding: "EXTRA", name: "extra" },
+			],
+		}),
+	])("rejects unsafe config: %s", (json) => {
+		expect(() => assertLocalSeedConfig(String(json))).toThrow();
 	});
 
 	it("runs the checked-in catalogue using the default config loader and fetch", async () => {
@@ -203,7 +213,7 @@ describe("seed config and entrypoint", () => {
 		try {
 			expect(await main()).toBe(0);
 			expect(readFileSync).toHaveBeenCalledWith(
-				expect.stringContaining(".wrangler.local.toml"),
+				expect.stringContaining(".cloudflare/local.config.json"),
 				"utf8",
 			);
 			expect(log).toHaveBeenCalledWith(expect.stringContaining('"created":90'));

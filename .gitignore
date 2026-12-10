@@ -1,6 +1,7 @@
 node_modules/
 coverage/
 dist/
+.cloudflare/
 .wrangler/
 .wrangler.local.toml
 *.tsbuildinfo

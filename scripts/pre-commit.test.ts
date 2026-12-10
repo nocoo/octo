@@ -30,7 +30,7 @@ describe("index snapshot", () => {
 			"lint",
 			"gate:test-skip",
 			"gate:no-remote",
-			"gate:wrangler-vars",
+			"gate:cf-vars",
 			"gate:client-fetch",
 			"gate:client-design",
 			"gate:coverage-script",

@@ -11,7 +11,7 @@ export const L1_SCRIPTS = [
 	"lint",
 	"gate:test-skip",
 	"gate:no-remote",
-	"gate:wrangler-vars",
+	"gate:cf-vars",
 	"gate:client-fetch",
 	"gate:client-design",
 	"gate:coverage-script",

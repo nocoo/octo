@@ -1,35 +1,35 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { parse } from "smol-toml";
 import { runIfMain } from "./cli";
 import { valueHasRemoteTrue } from "./gate-no-remote";
-import { DEV_WORKER_PORT } from "./ports";
+import { DEV_VITE_PORT } from "./ports";
 import type { DemoMemory, DemoSpace } from "./seed-demo-data";
 
-const localOrigin = `http://127.0.0.1:${DEV_WORKER_PORT}`;
+const localOrigin = `http://127.0.0.1:${DEV_VITE_PORT}`;
 
 type MemoryIdentity = { space: string; title: string };
 type MemoryPage = { items: MemoryIdentity[]; next_cursor: string | null };
 type SeedRequest = <Result>(path: string, init?: RequestInit) => Promise<Result>;
 export type SeedFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-export function assertLocalSeedConfig(toml: string): void {
-	const config = parse(toml);
-	const databases = config.d1_databases;
-	const buckets = config.r2_buckets;
+export function assertLocalSeedConfig(configJson: string): void {
+	const config = JSON.parse(configJson) as Record<string, unknown>;
+	const databases = config.d1;
+	const buckets = config.r2;
 	if (
 		config.name !== "octo" ||
 		valueHasRemoteTrue(config) ||
 		"routes" in config ||
+		"domains" in config ||
 		"vectorize" in config ||
 		!Array.isArray(databases) ||
 		databases.length !== 1 ||
 		(databases[0] as Record<string, unknown>).binding !== "DB" ||
-		(databases[0] as Record<string, unknown>).database_name !== "octo-db" ||
+		(databases[0] as Record<string, unknown>).name !== "octo-db" ||
 		!Array.isArray(buckets) ||
 		buckets.length !== 1 ||
 		(buckets[0] as Record<string, unknown>).binding !== "FILES" ||
-		(buckets[0] as Record<string, unknown>).bucket_name !== "octo-files"
+		(buckets[0] as Record<string, unknown>).name !== "octo-files"
 	) {
 		throw new Error("Unsafe demo seed config; start the daily local development server first");
 	}
@@ -157,7 +157,10 @@ export async function main(
 		return seedDemo(demoSpaces, demoMemories);
 	},
 	loadConfig = () =>
-		readFileSync(fileURLToPath(new URL("../.wrangler.local.toml", import.meta.url)), "utf8"),
+		readFileSync(
+			fileURLToPath(new URL("../.cloudflare/local.config.json", import.meta.url)),
+			"utf8",
+		),
 ): Promise<number> {
 	assertLocalSeedConfig(loadConfig());
 	console.log(`本地演示数据导入完成：${JSON.stringify(await run())}`);

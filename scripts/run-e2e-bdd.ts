@@ -1,27 +1,31 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseEnv } from "node:util";
+import { Miniflare, type MiniflareOptions } from "miniflare";
 import { runIfMain } from "./cli";
 import {
+	assertLocalConfigJson,
 	assertPortFree,
-	assertWranglerConfigLocal,
+	createE2eLocalConfigJson,
 	createExclusiveDir,
 	e2eEnvContents,
 	prepareE2eDb,
-	rewriteWranglerConfig,
 	root,
-	stopChild,
 	waitLive,
 } from "./e2e";
 import { generateJwksPair, startJwksStub } from "./jwks-stub";
+import { bundleWorker, miniflareOptions } from "./miniflare";
 import { L3_WORKER_PORT } from "./ports";
+
+export const PREBUILT_ASSETS_DIR = "apps/web/.cloudflare/output/v1/workers/default/assets";
 
 export function bddPaths(runId: string, base = root) {
 	if (!/^[a-zA-Z0-9_-]+$/.test(runId)) throw new Error("invalid L3 run ID");
 	return {
-		persist: join(base, ".wrangler/e2e-pw", runId),
-		run: join(base, ".wrangler/e2e-pw-run", runId),
+		persist: join(base, ".cloudflare/e2e-pw", runId),
+		run: join(base, ".cloudflare/e2e-pw-run", runId),
 		artifacts: join(base, "test-results/l3", runId),
 	};
 }
@@ -55,44 +59,41 @@ export type RunBddOptions = {
 	prepareDb?: typeof prepareE2eDb;
 	generateJwks?: typeof generateJwksPair;
 	startJwks?: typeof startJwksStub;
-	startWorker?: (args: string[], env: NodeJS.ProcessEnv) => ChildProcess;
+	bundle?: typeof bundleWorker;
+	createRuntime?: (options: MiniflareOptions) => Pick<Miniflare, "ready" | "dispose">;
 	wait?: typeof waitLive;
 };
 
 export async function runE2eBdd(options: RunBddOptions = {}): Promise<number> {
 	const cwd = options.root ?? root;
 	const paths = bddPaths(options.runId ?? randomUUID(), cwd);
-	const toml = await readFile(join(cwd, "wrangler.toml"), "utf8");
-	assertWranglerConfigLocal(toml);
 	await createExclusiveDir(paths.run);
-	const config = join(paths.run, "wrangler.toml");
+	const configPath = join(paths.run, "local.config.json");
 	const assets = join(paths.run, "client");
-	const localConfig = rewriteWranglerConfig(
-		toml,
+	const localConfigJson = createE2eLocalConfigJson(
 		L3_WORKER_PORT,
 		assets,
 		join(cwd, "tests/fixtures/profile-worker.ts"),
 	);
-	assertWranglerConfigLocal(localConfig);
-	await writeFile(config, localConfig);
+	assertLocalConfigJson(localConfigJson);
+	await writeFile(configPath, localConfigJson);
 	const envFile = join(paths.run, ".env");
 	const command = options.command ?? runCommand;
-	if (process.env.OCTO_SKIP_BUILD === "1") {
-		await cp(join(cwd, "dist/client"), assets, { recursive: true });
-	} else {
-		await command("vite", ["build", "--outDir", assets], {}, cwd);
+	if (process.env.OCTO_SKIP_BUILD !== "1") {
+		await command("cf", ["build"], {}, join(cwd, "apps/web"));
 	}
-	await (options.prepareDb ?? prepareE2eDb)(paths.persist, config);
+	await cp(join(cwd, PREBUILT_ASSETS_DIR), assets, { recursive: true });
+	await (options.prepareDb ?? prepareE2eDb)(paths.persist, configPath);
 	const assertFree = options.assertFree ?? assertPortFree;
 	await assertFree(L3_WORKER_PORT);
 	const state = await (options.generateJwks ?? generateJwksPair)();
 	const statePath = join(paths.run, "jwks-state.json");
 	await writeFile(statePath, JSON.stringify(state), { mode: 0o600 });
 	const jwks = await (options.startJwks ?? startJwksStub)(0, state);
-	let worker: ChildProcess | undefined;
+	let runtime: Pick<Miniflare, "ready" | "dispose"> | undefined;
 	let interrupted = false;
 	const stop = async (): Promise<void> => {
-		if (worker && worker.pid !== undefined) await stopChild(worker);
+		await runtime?.dispose();
 	};
 	const onSignal = (): void => {
 		interrupted = true;
@@ -106,35 +107,22 @@ export async function runE2eBdd(options: RunBddOptions = {}): Promise<number> {
 		if (jwksUrl.protocol !== "http:" || jwksUrl.hostname !== "127.0.0.1" || jwksPort <= 0) {
 			throw new Error("expected an allocated local JWKS port");
 		}
-		await writeFile(envFile, e2eEnvContents(jwksPort, L3_WORKER_PORT));
-		const args = [
-			"dev",
-			"--local",
-			"--ip",
-			"127.0.0.1",
-			"--port",
-			String(L3_WORKER_PORT),
-			`--persist-to=${paths.persist}`,
-			`--config=${config}`,
-			`--env-file=${envFile}`,
-		];
-		const env = { ...process.env, WRANGLER_DISABLE_REQUEST_BODY_DRAINING: "true" };
-		worker = options.startWorker
-			? options.startWorker(args, env)
-			: spawn(join(cwd, "node_modules/.bin/wrangler"), args, {
-					cwd,
-					env,
-					detached: true,
-					stdio: ["ignore", "pipe", "pipe"],
-				});
-		worker.stdout?.on("data", (chunk) => process.stdout.write(chunk as Buffer));
-		worker.stderr?.on("data", (chunk) => process.stderr.write(chunk as Buffer));
-		const started = worker;
-		const startupFailure = new Promise<never>((_resolve, reject) => {
-			started.once("error", reject);
-		});
+		const envContents = e2eEnvContents(jwksPort, L3_WORKER_PORT);
+		await writeFile(envFile, envContents);
+		const script = await (options.bundle ?? bundleWorker)(
+			join(cwd, "tests/fixtures/profile-worker.ts"),
+		);
+		if (interrupted) throw new Error("L3 interrupted");
+		const mfConfig = miniflareOptions(
+			localConfigJson,
+			paths.persist,
+			script,
+			parseEnv(envContents),
+		);
+		runtime = (options.createRuntime ?? ((cfg) => new Miniflare(cfg)))(mfConfig);
+		await runtime.ready;
 		const base = `http://127.0.0.1:${L3_WORKER_PORT}`;
-		await Promise.race([startupFailure, (options.wait ?? waitLive)(base, 60_000)]);
+		await (options.wait ?? waitLive)(base, 60_000);
 		if (interrupted) throw new Error("L3 interrupted");
 		await mkdir(paths.artifacts, { recursive: true });
 		await writeFile(join(paths.artifacts, "run.json"), JSON.stringify({ base, ...paths }, null, 2));
@@ -145,7 +133,7 @@ export async function runE2eBdd(options: RunBddOptions = {}): Promise<number> {
 			{
 				OCTO_E2E: base,
 				OCTO_PERSIST: paths.persist,
-				OCTO_CONFIG: config,
+				OCTO_CONFIG: configPath,
 				OCTO_JWKS_STATE: statePath,
 				OCTO_JWKS_PORT: String(jwksPort),
 				OCTO_L3_ARTIFACTS: paths.artifacts,

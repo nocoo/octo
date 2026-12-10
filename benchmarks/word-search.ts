@@ -90,7 +90,7 @@ async function assertMarker(db: D1Database) {
 }
 
 async function assertIsolated(path: string) {
-	if (relative(root, path).split("/").slice(0, 2).join("/") !== ".wrangler/bench-word") {
+	if (relative(root, path).split("/").slice(0, 2).join("/") !== ".cloudflare/bench-word") {
 		throw new Error("benchmark persistence outside its reserved directory");
 	}
 	for (let current = path; current !== root; current = dirname(current)) {
@@ -217,13 +217,13 @@ async function migrate(lane: Lane, runPath: string, runtime: Runtime) {
 		.run();
 	await lane.db.prepare("INSERT INTO _test_marker VALUES ('env', 'test')").run();
 	await assertMarker(lane.db);
-	const { unstable_splitSqlQuery } = await import("wrangler");
+	const { splitSqlQuery } = await import("../scripts/sql-split");
 	const directory = join(runPath, "source/migrations");
 	const migrations = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
 	for (const migration of migrations) {
 		await assertMarker(lane.db);
 		const sql = await readFile(join(directory, migration), "utf8");
-		await lane.db.batch(unstable_splitSqlQuery(sql).map((statement) => lane.db.prepare(statement)));
+		await lane.db.batch(splitSqlQuery(sql).map((statement) => lane.db.prepare(statement)));
 	}
 	await assertMarker(lane.db);
 	await lane.db
@@ -537,7 +537,7 @@ async function main() {
 	) {
 		throw new Error("BENCH_ROWS must be >=1000; BENCH_SAMPLES >=30; BENCH_WARMUPS >=5");
 	}
-	const parent = join(root, ".wrangler/bench-word");
+	const parent = join(root, ".cloudflare/bench-word");
 	await mkdir(parent, { recursive: true });
 	const runPath = await mkdtemp(join(parent, `${startedAt.replaceAll(/[:.]/g, "-")}-`));
 	await assertIsolated(runPath);

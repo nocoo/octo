@@ -1,23 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parse } from "smol-toml";
 import { loadEnv } from "vite";
 import { runIfMain } from "./cli";
 
 export function productionViolations(
-	toml: string,
+	configText: string,
 	environment: Record<string, string | undefined>,
 ): string[] {
-	const config = parse(toml) as {
-		vars?: Record<string, unknown>;
-		env?: Record<string, { vars?: Record<string, unknown> }>;
-	};
-	const values = [
-		environment.ACCESS_DEV_BYPASS_EMAIL,
-		config.vars?.ACCESS_DEV_BYPASS_EMAIL,
-		...Object.values(config.env ?? {}).map((env) => env.vars?.ACCESS_DEV_BYPASS_EMAIL),
-	];
-	return values.some((value) => value !== undefined && String(value).trim() !== "")
+	const hasConfigBypass =
+		/\bACCESS_DEV_BYPASS_EMAIL\s*:\s*\{\s*type\s*:\s*["']text["']\s*,\s*value\s*:\s*["'][^"'\s][^"']*["']/.test(
+			configText,
+		);
+	const envBypass =
+		environment.ACCESS_DEV_BYPASS_EMAIL !== undefined &&
+		String(environment.ACCESS_DEV_BYPASS_EMAIL).trim() !== "";
+	return hasConfigBypass || envBypass
 		? ["Production requires ACCESS_DEV_BYPASS_EMAIL to be empty"]
 		: [];
 }
@@ -25,7 +22,7 @@ export function productionViolations(
 export async function runGateProduction(root = process.cwd()): Promise<number> {
 	const environment = { ...loadEnv("production", join(root, "apps/web"), ""), ...process.env };
 	const issues = productionViolations(
-		await readFile(join(root, "wrangler.toml"), "utf8"),
+		await readFile(join(root, "apps/web/cloudflare.config.ts"), "utf8"),
 		environment,
 	);
 	for (const issue of issues) console.error(issue);

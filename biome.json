@@ -57,6 +57,7 @@
 			"!**/node_modules",
 			"!**/dist",
 			"!**/coverage",
+			"!**/.cloudflare",
 			"!**/.wrangler",
 			"!**/test-results",
 			"!**/playwright-report",

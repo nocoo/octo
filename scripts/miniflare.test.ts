@@ -1,32 +1,22 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { describe, expect, it, vi } from "vitest";
-import { rewriteWranglerConfig } from "./e2e";
+import { createE2eLocalConfigJson } from "./e2e";
 import { ensureClientAssets } from "./ensure-dev-vars";
 import { bundleWorker, miniflareOptions } from "./miniflare";
 
-const config = rewriteWranglerConfig(
-	await readFile("wrangler.toml", "utf8"),
-	17059,
-	"/assets",
-	"/worker.ts",
-);
+const config = createE2eLocalConfigJson(17059, "/assets", "/worker.ts");
 
 describe("direct Miniflare runtime", () => {
 	it("serves the Worker directly while retaining the actual static-assets binding", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "octo-miniflare-"));
 		ensureClientAssets(dir);
-		const toml = rewriteWranglerConfig(
-			await readFile("wrangler.toml", "utf8"),
-			0,
-			join(dir, "dist/client"),
-			"/worker.ts",
-		);
+		const json = createE2eLocalConfigJson(0, join(dir, "dist/client"), "/worker.ts");
 		const runtime = new Miniflare(
 			miniflareOptions(
-				toml,
+				json,
 				dir,
 				'export default { async fetch(request, env) { const response = await env.ASSETS.fetch(request); return new Response(response.body, { headers: { "X-Test-Worker": "direct" } }); } }',
 				{},
@@ -72,14 +62,21 @@ describe("direct Miniflare runtime", () => {
 		});
 	});
 	it.each([
-		"invalid = [",
-		`${config}\n[[r2_buckets]]\nbinding="OTHER"\nbucket_name="other"\n`,
-		`${config}\n[[routes]]\npattern="example.com"\n`,
-		`${config}\n[[vectorize]]\nbinding="VEC"\n`,
-		config.replace('binding = "DB"', 'binding = "OTHER"'),
-		`${config}\n[unsafe]\nremote${" = true"}\n`,
-	])("rejects unsafe runtime configuration", (toml) => {
-		expect(() => miniflareOptions(toml, "/run", "", {})).toThrow();
+		"invalid json {",
+		JSON.stringify({
+			...JSON.parse(config),
+			r2: [
+				{ binding: "FILES", name: "octo-files" },
+				{ binding: "OTHER", name: "other" },
+			],
+		}),
+		JSON.stringify({ ...JSON.parse(config), routes: [{ pattern: "example.com" }] }),
+		JSON.stringify({ ...JSON.parse(config), domains: ["example.com"] }),
+		JSON.stringify({ ...JSON.parse(config), vectorize: [{ binding: "VEC" }] }),
+		config.replace('"binding": "DB"', '"binding": "OTHER"'),
+		JSON.stringify({ ...JSON.parse(config), unsafe: { ["remote"]: true } }),
+	])("rejects unsafe runtime configuration", (json) => {
+		expect(() => miniflareOptions(json, "/run", "", {})).toThrow();
 	});
 	it("bundles the actual fixture entrypoint without writing shared files", async () => {
 		const build = vi

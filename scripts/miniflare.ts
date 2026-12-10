@@ -1,34 +1,37 @@
 import { join } from "node:path";
 import type { MiniflareOptions } from "miniflare";
-import { parse } from "smol-toml";
 import { z } from "zod";
 import { valueHasRemoteTrue } from "./gate-no-remote";
 
-const localConfig = z.object({
-	name: z.string(),
-	compatibility_date: z.string(),
-	dev: z.object({ port: z.number() }),
-	assets: z.object({
-		directory: z.string(),
-		binding: z.literal("ASSETS"),
-		run_worker_first: z.array(z.string()),
-		not_found_handling: z.literal("single-page-application"),
-	}),
-	d1_databases: z.tuple([z.object({ binding: z.literal("DB"), database_id: z.string() })]),
-	r2_buckets: z.tuple([z.object({ binding: z.literal("FILES"), bucket_name: z.string() })]),
-	vectorize: z.never().optional(),
-	routes: z.never().optional(),
-});
+const localConfigSchema = z
+	.object({
+		name: z.string(),
+		main: z.string().optional(),
+		compatibilityDate: z.string(),
+		port: z.number(),
+		assets: z.object({
+			directory: z.string(),
+			binding: z.literal("ASSETS"),
+			runWorkerFirst: z.array(z.string()),
+			notFoundHandling: z.literal("single-page-application"),
+		}),
+		d1: z.tuple([z.object({ binding: z.literal("DB"), name: z.string(), id: z.string() })]),
+		r2: z.tuple([z.object({ binding: z.literal("FILES"), name: z.string() })]),
+		vectorize: z.never().optional(),
+		routes: z.never().optional(),
+		domains: z.never().optional(),
+	})
+	.strict();
 
 export function miniflareOptions(
-	toml: string,
+	configJson: string,
 	persistTo: string,
 	script: string,
 	bindings: NodeJS.Dict<string>,
 ): MiniflareOptions {
-	const parsed = parse(toml);
+	const parsed = JSON.parse(configJson) as unknown;
 	if (valueHasRemoteTrue(parsed)) throw new Error("remote bindings are forbidden");
-	const config = localConfig.parse(parsed);
+	const config = localConfigSchema.parse(parsed);
 	return {
 		host: "127.0.0.1",
 		port: 0,
@@ -39,7 +42,7 @@ export function miniflareOptions(
 			{
 				config: {
 					name: config.name,
-					compatibilityDate: config.compatibility_date,
+					compatibilityDate: config.compatibilityDate,
 					manifest: {
 						mainModule: "worker.mjs",
 						modules: { "worker.mjs": { type: "esm", contents: script } },
@@ -51,20 +54,20 @@ export function miniflareOptions(
 								{ type: "text" as const, value },
 							]),
 						),
-						DB: { type: "d1", id: config.d1_databases[0].database_id },
-						FILES: { type: "r2", name: config.r2_buckets[0].bucket_name },
+						DB: { type: "d1", id: config.d1[0].id },
+						FILES: { type: "r2", name: config.r2[0].name },
 						ASSETS: { type: "worker", worker: "octo-l2-assets" },
 					},
 				},
 				dev: {
 					unsafeRegisterWorker: false,
-					unsafeDirectSockets: [{ host: "127.0.0.1", port: config.dev.port }],
+					unsafeDirectSockets: [{ host: "127.0.0.1", port: config.port }],
 				},
 			},
 			{
 				config: {
 					name: "octo-l2-assets",
-					compatibilityDate: config.compatibility_date,
+					compatibilityDate: config.compatibilityDate,
 					manifest: {
 						mainModule: "assets.mjs",
 						modules: { "assets.mjs": { type: "esm", contents: "export default {}" } },
@@ -72,7 +75,7 @@ export function miniflareOptions(
 					assets: {
 						directory: config.assets.directory,
 						hasUserWorker: false,
-						notFoundHandling: config.assets.not_found_handling,
+						notFoundHandling: config.assets.notFoundHandling,
 					},
 				},
 				dev: { unsafeRegisterWorker: false },

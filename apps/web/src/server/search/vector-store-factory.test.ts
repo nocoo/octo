@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { parse } from "smol-toml";
 import { describe, expect, it, vi } from "vitest";
+import cloudflareConfig from "../../../cloudflare.config";
 import type { Env } from "../env";
 import { CloudflareVectorStore } from "../ports/vector/cloudflare";
 import { D1BruteForceVectorStore } from "../ports/vector/d1-brute-force";
@@ -36,9 +35,15 @@ describe("createSearchVectorStore", () => {
 	});
 
 	it("declares the production binding without enabling remote local access", () => {
-		const config = parse(readFileSync("wrangler.toml", "utf8"));
-		expect(config.vectorize).toEqual([
-			{ binding: "VEC", index_name: "octo-vec-te3-small-1536", remote: false },
-		]);
+		const resolved =
+			typeof cloudflareConfig === "function"
+				? cloudflareConfig({ mode: "production", isPreview: false })
+				: cloudflareConfig;
+		const worker = (resolved as { worker?: { env?: Record<string, unknown> } }).worker;
+		expect(worker?.env?.VEC).toEqual({
+			type: "vectorize",
+			name: "octo-vec-te3-small-1536",
+			dev: { remote: false },
+		});
 	});
 });

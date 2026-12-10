@@ -2,9 +2,9 @@ import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { D1Database } from "@cloudflare/workers-types";
-import { parse } from "smol-toml";
 import { valueHasRemoteTrue } from "./gate-no-remote";
-import type { AsyncD1Exec } from "./local-d1";
+import { type AsyncD1Exec, openLocalD1 } from "./local-d1";
+import { splitSqlQuery } from "./sql-split";
 
 export type FixtureD1Session = { exec: AsyncD1Exec; dispose: () => Promise<void> };
 
@@ -18,12 +18,15 @@ export async function waitForFixtureBackground(
 }
 
 function assertRunPaths(persist: string, config: string): void {
+	const lane = basename(dirname(persist));
+	const expectedRunDir = lane === "e2e-pw" ? "e2e-pw-run" : "e2e-run";
 	if (
 		!isAbsolute(persist) ||
 		!isAbsolute(config) ||
-		basename(dirname(persist)) !== "e2e" ||
-		basename(dirname(dirname(persist))) !== ".wrangler" ||
-		config !== join(dirname(dirname(persist)), "e2e-run", basename(persist), "wrangler.toml")
+		(lane !== "e2e" && lane !== "e2e-pw") ||
+		basename(dirname(dirname(persist))) !== ".cloudflare" ||
+		config !==
+			join(dirname(dirname(persist)), expectedRunDir, basename(persist), "local.config.json")
 	)
 		throw new Error("fixture D1 requires matching isolated run paths");
 }
@@ -52,9 +55,28 @@ async function assertMarker(db: D1Database): Promise<void> {
 	throw new Error("refusing fixture SQL without _test_marker env=test");
 }
 
+function parseSafeFixtureConfig(raw: string): { databaseId: string } {
+	const settings = JSON.parse(raw) as Record<string, unknown>;
+	const databases = settings.d1;
+	if (
+		valueHasRemoteTrue(settings) ||
+		settings.vectorize ||
+		settings.routes ||
+		settings.domains ||
+		!Array.isArray(databases) ||
+		databases.length !== 1 ||
+		(databases[0] as Record<string, unknown>).binding !== "DB" ||
+		typeof (databases[0] as Record<string, unknown>).id !== "string"
+	) {
+		throw new Error("unsafe fixture D1 configuration");
+	}
+	return { databaseId: String((databases[0] as Record<string, unknown>).id) };
+}
+
 export async function openFixtureD1(
 	persist: string,
 	configPath: string,
+	open = openLocalD1,
 ): Promise<FixtureD1Session> {
 	assertRunPaths(persist, configPath);
 	const [persistRoot, config, state] = await Promise.all([
@@ -64,30 +86,13 @@ export async function openFixtureD1(
 	]);
 	assertRunPaths(persistRoot, config);
 	if (state !== join(persistRoot, "v3")) throw new Error("fixture D1 persistence must be isolated");
-	const settings = parse(await readFile(config, "utf8"));
-	const databases = settings.d1_databases;
-	if (
-		valueHasRemoteTrue(settings) ||
-		settings.vectorize ||
-		settings.routes ||
-		!Array.isArray(databases) ||
-		databases.length !== 1 ||
-		(databases[0] as Record<string, unknown>).binding !== "DB"
-	) {
-		throw new Error("unsafe fixture D1 configuration");
-	}
+	const { databaseId } = parseSafeFixtureConfig(await readFile(config, "utf8"));
 	await assertIsolatedStore(state);
-	const { getPlatformProxy, unstable_splitSqlQuery } = await import("wrangler");
-	const proxy = await getPlatformProxy<{ DB: D1Database }>({
-		configPath: config,
-		persist: { path: state },
-		remoteBindings: false,
-		envFiles: [],
-	});
+	const handle = await open(persistRoot, databaseId);
 	try {
-		await assertMarker(proxy.env.DB);
+		await assertMarker(handle.db);
 	} catch (err) {
-		await proxy.dispose();
+		await handle.dispose();
 		throw err;
 	}
 	let disposed = false;
@@ -101,16 +106,14 @@ export async function openFixtureD1(
 				(args.length === 3 && args[2] !== "--json")
 			)
 				throw new Error("expected fixture SQL command");
-			await assertMarker(proxy.env.DB);
-			const statements = unstable_splitSqlQuery(args[1]);
-			return JSON.stringify(
-				await proxy.env.DB.batch(statements.map((sql) => proxy.env.DB.prepare(sql))),
-			);
+			await assertMarker(handle.db);
+			const statements = splitSqlQuery(args[1]);
+			return JSON.stringify(await handle.db.batch(statements.map((sql) => handle.db.prepare(sql))));
 		},
 		async dispose() {
 			if (disposed) return;
 			disposed = true;
-			await proxy.dispose();
+			await handle.dispose();
 		},
 	};
 }
@@ -118,7 +121,7 @@ export async function openFixtureD1(
 async function findSqliteStore(state: string): Promise<string> {
 	const dir = join(state, "d1", "miniflare-D1DatabaseObject");
 	const entries = await readdir(dir);
-	const file = entries.find((name) => name.endsWith(".sqlite"));
+	const file = entries.find((name) => name.endsWith(".sqlite") && name !== "metadata.sqlite");
 	if (!file) throw new Error(`fixture SQLite store missing in ${dir}`);
 	return join(dir, file);
 }
@@ -136,18 +139,7 @@ export async function openDirectSqliteD1(
 	]);
 	assertRunPaths(persistRoot, config);
 	if (state !== join(persistRoot, "v3")) throw new Error("fixture D1 persistence must be isolated");
-	const settings = parse(await readFile(config, "utf8"));
-	const databases = settings.d1_databases;
-	if (
-		valueHasRemoteTrue(settings) ||
-		settings.vectorize ||
-		settings.routes ||
-		!Array.isArray(databases) ||
-		databases.length !== 1 ||
-		(databases[0] as Record<string, unknown>).binding !== "DB"
-	) {
-		throw new Error("unsafe fixture D1 configuration");
-	}
+	parseSafeFixtureConfig(await readFile(config, "utf8"));
 	await assertIsolatedStore(state);
 	const sqlitePath = await findSqliteStore(state);
 	const db = new DatabaseSync(sqlitePath);

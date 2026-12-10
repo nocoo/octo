@@ -17,7 +17,7 @@ export type AppVars = {
 	bulkCounts: { requested: number; succeeded: number; failed: number };
 };
 
-export interface Env extends CloudflareBindings {
+export interface Env extends Pick<Cloudflare.Env, "DB" | "FILES" | "ASSETS"> {
 	VEC?: Vectorize;
 	API_KEY_PEPPER?: string;
 	ATTACHMENT_URL_SECRET?: string;

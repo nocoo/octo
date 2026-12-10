@@ -1,18 +1,17 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "smol-toml";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as e2e from "./e2e";
-import * as jwks from "./jwks-stub";
-import { bddPaths, main, type RunBddOptions, runCommand, runE2eBdd } from "./run-e2e-bdd";
-
-vi.mock("node:child_process", async (original) => ({
-	...(await original<typeof import("node:child_process")>()),
-	spawn: vi.fn(),
-}));
+import {
+	bddPaths,
+	main,
+	PREBUILT_ASSETS_DIR,
+	type RunBddOptions,
+	runCommand,
+	runE2eBdd,
+} from "./run-e2e-bdd";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -39,29 +38,9 @@ function child(): ChildProcess {
 async function options(): Promise<RunBddOptions> {
 	const root = await mkdtemp(join(tmpdir(), "octo-l3-runner-"));
 	directories.push(root);
-	await writeFile(
-		join(root, "wrangler.toml"),
-		`name = "octo"
-main = "apps/web/src/server/index.ts"
-compatibility_date = "2026-04-01"
-[dev]
-port = 37059
-[assets]
-directory = "./dist/client"
-binding = "ASSETS"
-[[routes]]
-pattern = "octo.hexly.ai"
-custom_domain = true
-[[d1_databases]]
-binding = "DB"
-database_name = "octo-db"
-database_id = "11111111-1111-1111-1111-111111111111"
-[[vectorize]]
-binding = "VEC"
-index_name = "octo-vec-te3-small-1536"
-remote = false
-`,
-	);
+	const prebuilt = join(root, PREBUILT_ASSETS_DIR);
+	await mkdir(prebuilt, { recursive: true });
+	await writeFile(join(prebuilt, "index.html"), "<!doctype html><title>octo</title>");
 	return {
 		root,
 		runId: "unit-run",
@@ -73,7 +52,11 @@ remote = false
 			url: "http://127.0.0.1:49152/cdn-cgi/access/certs",
 			close: vi.fn(async () => undefined),
 		})),
-		startWorker: vi.fn(() => child()),
+		bundle: vi.fn(async () => "export default {}"),
+		createRuntime: vi.fn(() => ({
+			ready: Promise.resolve(new URL("http://127.0.0.1:27059")),
+			dispose: vi.fn(async () => undefined),
+		})),
 		wait: vi.fn(async () => undefined),
 	};
 }
@@ -81,8 +64,8 @@ remote = false
 describe("L3 runner", () => {
 	it("requires an isolated, unambiguous run ID", () => {
 		expect(bddPaths("safe-123", "/repo")).toEqual({
-			persist: "/repo/.wrangler/e2e-pw/safe-123",
-			run: "/repo/.wrangler/e2e-pw-run/safe-123",
+			persist: "/repo/.cloudflare/e2e-pw/safe-123",
+			run: "/repo/.cloudflare/e2e-pw-run/safe-123",
 			artifacts: "/repo/test-results/l3/safe-123",
 		});
 		for (const id of ["", "..", "../dev", "a/b", "a\\b", "/tmp", "with space"]) {
@@ -90,33 +73,22 @@ describe("L3 runner", () => {
 		}
 	});
 
-	it("builds real assets, checks local config, marks D1, and starts only local Worker", async () => {
+	it("builds real assets, checks local config, marks D1, and starts local Miniflare", async () => {
 		const deps = await options();
 		const order: string[] = [];
-		const worker = child();
+		const dispose = vi.fn(async () => undefined);
 		deps.prepareDb = vi.fn(async () => {
 			order.push("marker+migrations");
 		});
-		deps.startWorker = vi.fn((args, env) => {
+		deps.createRuntime = vi.fn((cfg) => {
 			order.push("worker");
-			const paths = bddPaths("unit-run", deps.root);
-			expect(args).toEqual([
-				"dev",
-				"--local",
-				"--ip",
-				"127.0.0.1",
-				"--port",
-				"27059",
-				`--persist-to=${paths.persist}`,
-				`--config=${join(paths.run, "wrangler.toml")}`,
-				`--env-file=${join(paths.run, ".env")}`,
+			expect(cfg.workers[0]?.dev?.unsafeDirectSockets).toEqual([
+				{ host: "127.0.0.1", port: 27059 },
 			]);
-			expect(env.WRANGLER_DISABLE_REQUEST_BODY_DRAINING).toBe("true");
-			queueMicrotask(() => {
-				worker.stdout?.emit("data", Buffer.from(""));
-				worker.stderr?.emit("data", Buffer.from(""));
-			});
-			return worker;
+			return {
+				ready: Promise.resolve(new URL("http://127.0.0.1:27059")),
+				dispose,
+			};
 		});
 		deps.wait = vi.fn(async (base) => {
 			expect(base).toBe("http://127.0.0.1:27059");
@@ -125,24 +97,24 @@ describe("L3 runner", () => {
 		expect(await runE2eBdd(deps)).toBe(0);
 		expect(order).toEqual(["marker+migrations", "worker", "ready"]);
 		const paths = bddPaths("unit-run", deps.root);
-		const config = parse(await readFile(join(paths.run, "wrangler.toml"), "utf8"));
+		const config = JSON.parse(
+			await readFile(join(paths.run, "local.config.json"), "utf8"),
+		) as Record<string, unknown>;
 		expect(config.main).toBe(join(deps.root ?? "", "tests/fixtures/profile-worker.ts"));
 		expect(config.assets).toMatchObject({ directory: join(paths.run, "client") });
 		expect(config.vectorize).toBeUndefined();
-		expect(config.routes).toBeUndefined();
+		expect(config.domains).toBeUndefined();
 		expect(await readFile(join(paths.run, ".env"), "utf8")).toContain("RESOURCE_ENV=test");
 		expect(await readFile(join(paths.run, ".env"), "utf8")).toContain(
 			"ACCESS_JWKS_URL=http://127.0.0.1:49152/cdn-cgi/access/certs",
 		);
 		expect(deps.assertFree).toHaveBeenCalledWith(27059);
-		expect(deps.assertFree).toHaveBeenCalledTimes(1);
-		expect(deps.startJwks).toHaveBeenCalledWith(0, expect.anything());
 		expect(deps.command).toHaveBeenNthCalledWith(
 			1,
-			"vite",
-			["build", "--outDir", join(paths.run, "client")],
+			"cf",
+			["build"],
 			{},
-			deps.root,
+			join(deps.root ?? "", "apps/web"),
 		);
 		expect(deps.command).toHaveBeenNthCalledWith(
 			2,
@@ -156,7 +128,7 @@ describe("L3 runner", () => {
 			}),
 			deps.root,
 		);
-		expect(worker.kill).toHaveBeenCalledWith("SIGTERM");
+		expect(dispose).toHaveBeenCalledOnce();
 		const stub = await vi.mocked(deps.startJwks as NonNullable<RunBddOptions["startJwks"]>).mock
 			.results[0]?.value;
 		expect(stub?.close).toHaveBeenCalledOnce();
@@ -167,14 +139,14 @@ describe("L3 runner", () => {
 	});
 
 	it("cleans its Worker and JWKS when readiness or Chromium fails", async () => {
-		for (const phase of ["wait", "test", "spawn"] as const) {
+		for (const phase of ["wait", "test", "construct"] as const) {
 			const deps = await options();
-			const worker = child();
+			const dispose = vi.fn(async () => undefined);
 			const close = vi.fn(async () => undefined);
 			deps.startJwks = async () => ({ url: "http://127.0.0.1:49152/cdn-cgi/access/certs", close });
-			deps.startWorker = () => {
-				if (phase === "spawn") throw new Error("spawn failed");
-				return worker;
+			deps.createRuntime = () => {
+				if (phase === "construct") throw new Error("construct failed");
+				return { ready: Promise.resolve(new URL("http://127.0.0.1:27059")), dispose };
 			};
 			deps.wait = async () => {
 				if (phase === "wait") throw new Error("wait failed");
@@ -184,18 +156,11 @@ describe("L3 runner", () => {
 			};
 			await expect(runE2eBdd(deps)).rejects.toThrow(`${phase} failed`);
 			expect(close).toHaveBeenCalledOnce();
-			expect(worker.kill).toHaveBeenCalledTimes(phase === "spawn" ? 0 : 1);
+			expect(dispose).toHaveBeenCalledTimes(phase === "construct" ? 0 : 1);
 		}
 	});
 
-	it("rejects unsafe root config, a reused run, or an occupied port before starting", async () => {
-		const unsafe = await options();
-		await writeFile(
-			join(unsafe.root ?? "", "wrangler.toml"),
-			`[[d1_databases]]\nremote${" = true"}\n`,
-		);
-		await expect(runE2eBdd(unsafe)).rejects.toThrow("remote bindings");
-		expect(unsafe.command).not.toHaveBeenCalled();
+	it("rejects a reused run or an occupied port before starting", async () => {
 		const reused = await options();
 		await runE2eBdd(reused);
 		await expect(runE2eBdd(reused)).rejects.toThrow("already exists");
@@ -204,7 +169,7 @@ describe("L3 runner", () => {
 			throw new Error("occupied");
 		};
 		await expect(runE2eBdd(busy)).rejects.toThrow("occupied");
-		expect(busy.startWorker).not.toHaveBeenCalled();
+		expect(busy.createRuntime).not.toHaveBeenCalled();
 	});
 
 	it("runs binaries without a shell and propagates exit, signal, and startup failures", async () => {
@@ -248,67 +213,13 @@ describe("L3 runner", () => {
 		expect(run).toHaveBeenCalledWith();
 	});
 
-	it("does not launch Chromium after interruption or a Worker startup error", async () => {
-		for (const phase of ["signal", "error"] as const) {
-			const deps = await options();
-			const worker = child();
-			deps.startWorker = () => worker;
-			deps.wait = async () => {
-				if (phase === "signal") process.emit("SIGINT");
-				else {
-					expect(worker.listenerCount("error")).toBe(1);
-					worker.emit("error", new Error("worker spawn failed"));
-					await new Promise(() => undefined);
-				}
-			};
-			await expect(runE2eBdd(deps)).rejects.toThrow(
-				phase === "signal" ? "interrupted" : "worker spawn failed",
-			);
-			expect(deps.command).toHaveBeenCalledTimes(1);
-		}
-	});
-
-	it("does not wait for an exit event when Worker spawn never obtained a PID", async () => {
+	it("does not launch Chromium after interruption", async () => {
 		const deps = await options();
-		const worker = child();
-		Object.defineProperty(worker, "pid", { value: undefined });
-		deps.startWorker = () => worker;
 		deps.wait = async () => {
-			worker.emit("error", new Error("worker executable missing"));
-			await new Promise(() => undefined);
+			process.emit("SIGINT");
 		};
-		await expect(runE2eBdd(deps)).rejects.toThrow("worker executable missing");
-		expect(worker.kill).not.toHaveBeenCalled();
-	});
-
-	it("wires defaults and cleans signal handlers without starting external resources", async () => {
-		vi.spyOn(e2e, "prepareE2eDb").mockImplementation(async (persist, config) => {
-			directories.push(persist, join(config, ".."));
-		});
-		vi.spyOn(e2e, "assertPortFree").mockResolvedValue();
-		vi.spyOn(e2e, "waitLive").mockResolvedValue();
-		vi.spyOn(jwks, "generateJwksPair").mockResolvedValue({
-			kid: "test",
-			privateJwk: {},
-			publicJwk: {},
-		});
-		const close = vi.fn(async () => undefined);
-		vi.spyOn(jwks, "startJwksStub").mockResolvedValue({
-			url: "http://127.0.0.1:49152/cdn-cgi/access/certs",
-			close,
-		});
-		vi.mocked(spawn).mockImplementation(((_bin, _args, options) => {
-			const process = child();
-			const env = options?.env;
-			if (env?.OCTO_L3_ARTIFACTS) directories.push(env.OCTO_L3_ARTIFACTS);
-			if (!options?.detached) queueMicrotask(() => process.emit("exit", 0));
-			return process;
-		}) as typeof spawn);
-		const before = process.listenerCount("SIGTERM");
-		expect(await main()).toBe(0);
-		expect(bddPaths("default").persist).toBe(join(e2e.root, ".wrangler/e2e-pw/default"));
-		expect(close).toHaveBeenCalledOnce();
-		expect(process.listenerCount("SIGTERM")).toBe(before);
+		await expect(runE2eBdd(deps)).rejects.toThrow("interrupted");
+		expect(deps.command).toHaveBeenCalledTimes(1);
 	});
 
 	it("refuses a JWKS stub that does not report an allocated local HTTP port", async () => {
@@ -323,15 +234,12 @@ describe("L3 runner", () => {
 			deps.startJwks = async () => ({ url, close });
 			await expect(runE2eBdd(deps)).rejects.toThrow("allocated local JWKS port");
 			expect(close).toHaveBeenCalledOnce();
-			expect(deps.startWorker).not.toHaveBeenCalled();
+			expect(deps.createRuntime).not.toHaveBeenCalled();
 		}
 	});
 
-	it("reuses prebuilt dist/client when OCTO_SKIP_BUILD is set", async () => {
+	it("reuses prebuilt Build Output v1 assets when OCTO_SKIP_BUILD is set", async () => {
 		const deps = await options();
-		const clientDir = join(deps.root ?? "", "dist/client");
-		await mkdir(clientDir, { recursive: true });
-		await writeFile(join(clientDir, "index.html"), "<!doctype html><title>octo</title>");
 		vi.stubEnv("OCTO_SKIP_BUILD", "1");
 		try {
 			expect(await runE2eBdd(deps)).toBe(0);

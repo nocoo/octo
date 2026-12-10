@@ -5,9 +5,9 @@ import { runIfMain } from "./cli";
 
 export async function generateBuildInfo(
 	root = process.cwd(),
-	command = process.env.WRANGLER_COMMAND,
+	command = process.env.CF_BUILD_MODE,
 ): Promise<number> {
-	const production = command === "deploy" || command === "versions upload";
+	const production = command === "production" || command === "deploy" || command === "build";
 	const info = {
 		git_sha: production
 			? execFileSync("git", ["rev-parse", "--short", "HEAD"], {
@@ -17,9 +17,9 @@ export async function generateBuildInfo(
 			: "unknown",
 		build_time: production ? new Date().toISOString() : "unknown",
 	};
-	await mkdir(join(root, ".wrangler"), { recursive: true });
+	await mkdir(join(root, ".cloudflare"), { recursive: true });
 	await writeFile(
-		join(root, ".wrangler/build-info.ts"),
+		join(root, ".cloudflare/build-info.ts"),
 		`export const BUILD_INFO = ${JSON.stringify(info)};\n`,
 	);
 	return 0;

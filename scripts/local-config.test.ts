@@ -1,62 +1,49 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { parse } from "smol-toml";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runDev } from "./dev";
 import { runDevServer } from "./dev-server";
+import { LOCAL_CF_CONFIG, resolveCloudflareWorkerConfig } from "./local-config";
 
-vi.mock("./local-d1", () => ({ ensureLocalSchema: vi.fn() }));
+vi.mock("./local-d1", () => ({ ensureLocalSchema: vi.fn(async () => undefined) }));
 
 describe("daily local config startup", () => {
 	it.each(["dev", "dev:server"])(
-		"%s actually launches with a local config and unchanged path/persistence roots",
+		"%s writes local runtime config without production domains or vectorize",
 		async (entrypoint) => {
 			const cwd = await mkdtemp(join(tmpdir(), "octo-local-config-"));
-			const productionToml = await readFile("wrangler.toml", "utf8");
-			const production = parse(productionToml);
-			await writeFile(join(cwd, "wrangler.toml"), productionToml);
 			await writeFile(join(cwd, "dev.vars.example"), "API_KEY_PEPPER=local-test\n");
-			const commands: string[][] = [];
-			const spawn = (args: string[]) => {
-				commands.push(args);
+			const commands: Array<{ cmd: string[]; cwd: string }> = [];
+			const spawn = (cmd: string[], spawnCwd: string) => {
+				commands.push({ cmd, cwd: spawnCwd });
 				return { exited: Promise.resolve(0), kill: () => undefined };
 			};
 			try {
 				if (entrypoint === "dev") await runDev(cwd, spawn);
 				else await runDevServer(cwd, spawn);
-				const args = commands[0] as string[];
-				const configAt = args.indexOf("--config");
-				expect(configAt).toBeGreaterThan(0);
-				const configPath = args[configAt + 1] as string;
-				const local = parse(await readFile(configPath, "utf8"));
+				const local = JSON.parse(await readFile(join(cwd, LOCAL_CF_CONFIG), "utf8")) as Record<
+					string,
+					unknown
+				>;
+				expect(local.name).toBe("octo");
 				expect(local.vectorize).toBeUndefined();
 				expect(local.routes).toBeUndefined();
-				expect(local.build).toBeUndefined();
-				expect(local.alias).toBeUndefined();
-				expect(local).toEqual(
-					Object.fromEntries(
-						Object.entries(production).filter(
-							([key]) => !["vectorize", "routes", "build", "alias"].includes(key),
-						),
-					),
-				);
-				expect(dirname(configPath)).toBe(cwd);
-				expect(resolve(dirname(configPath), local.main as string)).toBe(
-					join(cwd, "apps/web/src/server/index.ts"),
-				);
-				const assets = local.assets as { directory: string };
-				expect(resolve(dirname(configPath), assets.directory)).toBe(join(cwd, "dist/client"));
-				expect(join(dirname(configPath), ".wrangler/state")).toBe(join(cwd, ".wrangler/state"));
-				expect(await readFile(join(cwd, ".dev.vars"), "utf8")).toContain("local-test");
-				expect(args).toEqual(
-					expect.arrayContaining(["--local", "--var", "RESOURCE_ENV:development"]),
-				);
-				expect(await readFile(join(cwd, "wrangler.toml"), "utf8")).toBe(productionToml);
-				expect(production.vectorize).toEqual([
-					{ binding: "VEC", index_name: "octo-vec-te3-small-1536", remote: false },
+				expect(local.domains).toBeUndefined();
+				expect(local.d1).toEqual([
+					{ binding: "DB", name: "octo-db", id: "ea0b54d7-4853-4a5b-9128-405d8aaf97da" },
 				]);
-				expect(production.routes).toEqual([{ pattern: "octo.hexly.ai", custom_domain: true }]);
+				expect(local.r2).toEqual([{ binding: "FILES", name: "octo-files" }]);
+				expect(await readFile(join(cwd, ".dev.vars"), "utf8")).toContain("local-test");
+				expect(commands[0]?.cwd).toBe(join(cwd, "apps/web"));
+				expect(commands[0]?.cmd).toEqual(expect.arrayContaining(["dev", "--mode", "development"]));
+				const prod = resolveCloudflareWorkerConfig("production");
+				expect(prod.domains).toEqual(["octo.hexly.ai"]);
+				expect((prod.env as Record<string, unknown>).VEC).toEqual({
+					type: "vectorize",
+					name: "octo-vec-te3-small-1536",
+					dev: { remote: false },
+				});
 			} finally {
 				await rm(cwd, { recursive: true, force: true });
 			}

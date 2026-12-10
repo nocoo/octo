@@ -4,11 +4,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { parse } from "smol-toml";
 import { describe, expect, it, vi } from "vitest";
 import {
+	assertLocalConfigJson,
 	assertPortFree,
-	assertWranglerConfigLocal,
+	createE2eLocalConfigJson,
 	createExclusiveDir,
 	e2eEnvContents,
 	listenError,
@@ -17,7 +17,6 @@ import {
 	parseShardFlag,
 	persistDir,
 	prepareE2eDb,
-	rewriteWranglerConfig,
 	root,
 	runE2eApi,
 	spawnVitestProcess,
@@ -25,6 +24,7 @@ import {
 	stopProcessGroup,
 	waitLive,
 } from "./e2e";
+import { resolveCloudflareWorkerConfig } from "./local-config";
 
 describe("e2e helpers", () => {
 	it.each(["", "..", "../state", "/tmp/shared", "run/nested"])(
@@ -33,27 +33,17 @@ describe("e2e helpers", () => {
 			expect(() => persistDir(runId, "/repo")).toThrow("run id");
 		},
 	);
-	it("builds persist paths and rewrites wrangler config", () => {
-		expect(persistDir("abc", "/repo")).toBe("/repo/.wrangler/e2e/abc");
-		const rewritten = rewriteWranglerConfig(
-			[
-				"[dev]",
-				"port = 37059",
-				'directory = "./dist/client"',
-				'main = "apps/web/src/server/index.ts"',
-				"",
-				"[[routes]]",
-				'pattern = "octo.hexly.ai"',
-				"custom_domain = true",
-				"",
-			].join("\n"),
+	it("builds persist paths and local runtime config JSON", () => {
+		expect(persistDir("abc", "/repo")).toBe("/repo/.cloudflare/e2e/abc");
+		const json = createE2eLocalConfigJson(
 			17059,
 			"/tmp/assets",
 			"/repo/apps/web/src/server/index.ts",
 		);
-		expect(rewritten).toContain("port = 17059");
-		expect(rewritten).toContain("/tmp/assets");
-		expect(rewritten).not.toContain("octo.hexly.ai");
+		const parsed = JSON.parse(json) as Record<string, unknown>;
+		expect(parsed.port).toBe(17059);
+		expect((parsed.assets as Record<string, unknown>).directory).toBe("/tmp/assets");
+		expect(json).not.toContain("octo.hexly.ai");
 		expect(e2eEnvContents(17057)).toContain("ATTACHMENT_URL_HOST=http://127.0.0.1:17059");
 		expect(e2eEnvContents(17057, 18059)).toContain("ATTACHMENT_URL_HOST=http://127.0.0.1:18059");
 		expect(e2eEnvContents(17057)).toContain("RESOURCE_ENV=test");
@@ -61,14 +51,8 @@ describe("e2e helpers", () => {
 		const settingsKey = e2eEnvContents(17057).match(/^OCTO_SETTINGS_KEY=(.+)$/m)?.[1] ?? "";
 		expect(Buffer.from(settingsKey, "base64").length).toBe(32);
 		expect(e2eEnvContents(17057)).toContain("http://127.0.0.1:17057/cdn-cgi/access/certs");
-		expect(() => assertWranglerConfigLocal("name = 'octo'\n")).not.toThrow();
-		expect(() => assertWranglerConfigLocal(`[[d1_databases]]\nremote${"=true"}\n`)).toThrow(
-			"remote",
-		);
-		expect(() => assertWranglerConfigLocal(`[[d1_databases]]\n"remote"${" = true"}\n`)).toThrow(
-			"remote",
-		);
-		expect(() => assertWranglerConfigLocal(`[[d1_databases]]\n'remote'${" = true"}\n`)).toThrow(
+		expect(() => assertLocalConfigJson(json)).not.toThrow();
+		expect(() => assertLocalConfigJson(JSON.stringify({ dev: { ["remote"]: true } }))).toThrow(
 			"remote",
 		);
 	});
@@ -138,19 +122,19 @@ describe("e2e helpers", () => {
 			return "";
 		};
 		try {
-			await prepareE2eDb(persistTo, "cfg.toml", () => exec);
+			await prepareE2eDb(persistTo, "cfg.json", () => exec);
 			const markerAt = commands.findIndex((cmd) => cmd.includes("_test_marker"));
 			const migrateAt = commands.findIndex(
 				(cmd) => cmd.includes("sqlite_master") || cmd.includes("--file="),
 			);
 			expect(markerAt).toBeGreaterThanOrEqual(0);
 			expect(migrateAt).toBeGreaterThan(markerAt);
-			await expect(prepareE2eDb(persistTo, "cfg.toml", () => exec)).rejects.toThrow(
+			await expect(prepareE2eDb(persistTo, "cfg.json", () => exec)).rejects.toThrow(
 				"already exists",
 			);
 			const occupied = join(tmpdir(), `octo-prep-exists-${Date.now()}`);
 			await mkdir(occupied);
-			await expect(prepareE2eDb(occupied, "cfg.toml", () => exec)).rejects.toThrow(
+			await expect(prepareE2eDb(occupied, "cfg.json", () => exec)).rejects.toThrow(
 				"already exists",
 			);
 			await rm(occupied, { recursive: true, force: true });
@@ -255,7 +239,7 @@ describe("runE2eApi", () => {
 					{ host: "127.0.0.1", port: 18059 },
 				]);
 				expect(options.host).toBe("127.0.0.1");
-				expect(options.resourcePersistencePath).toContain(".wrangler/e2e/");
+				expect(options.resourcePersistencePath).toContain(".cloudflare/e2e/");
 				return { ready: Promise.resolve(new URL("http://127.0.0.1:18059")), dispose };
 			},
 			spawnVitest: vitest,
@@ -267,19 +251,22 @@ describe("runE2eApi", () => {
 			OCTO_JWKS_PORT: "17057",
 		});
 		const generatedPath = vitest.mock.calls[0]?.[0].OCTO_CONFIG as string;
-		const generated = parse(await readFile(generatedPath, "utf8"));
+		const generated = JSON.parse(await readFile(generatedPath, "utf8")) as Record<string, unknown>;
 		expect(generated.vectorize).toBeUndefined();
 		expect(generated.main).toBe(join(root, "tests/fixtures/worker.ts"));
 		expect(generated.assets).toMatchObject({
 			directory: join(dirname(generatedPath), "dist/client"),
 			binding: "ASSETS",
 		});
-		expect(generated.d1_databases).toEqual(
-			parse(await readFile(join(root, "wrangler.toml"), "utf8")).d1_databases,
-		);
-		expect(parse(await readFile(join(root, "wrangler.toml"), "utf8")).vectorize).toEqual([
-			{ binding: "VEC", index_name: "octo-vec-te3-small-1536", remote: false },
+		expect(generated.d1).toEqual([
+			{ binding: "DB", name: "octo-db", id: "ea0b54d7-4853-4a5b-9128-405d8aaf97da" },
 		]);
+		const prodWorker = resolveCloudflareWorkerConfig("production");
+		expect((prodWorker.env as Record<string, unknown>).VEC).toEqual({
+			type: "vectorize",
+			name: "octo-vec-te3-small-1536",
+			dev: { remote: false },
+		});
 		const configPath = vitest.mock.calls[0]?.[0].OCTO_CONFIG;
 		expect(configPath).toBeDefined();
 		expect(await readFile(join(dirname(configPath ?? ""), ".env"), "utf8")).toContain(
@@ -348,12 +335,6 @@ describe("runE2eApi", () => {
 			killed.push(Number(pid));
 			return true;
 		}) as typeof process.kill);
-		const child = new EventEmitter() as ChildProcess & EventEmitter;
-		Object.defineProperty(child, "pid", { value: 4242 });
-		Object.defineProperty(child, "exitCode", { writable: true, value: 0 });
-		child.stdout = new EventEmitter() as ChildProcess["stdout"];
-		child.stderr = new EventEmitter() as ChildProcess["stderr"];
-		child.kill = (() => true) as ChildProcess["kill"];
 		await runE2eApi({
 			bundle: async () => "export default {}",
 			prepareDb: async () => undefined,

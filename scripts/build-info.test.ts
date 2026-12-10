@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "smol-toml";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateBuildInfo, main } from "./build-info";
+import { resolveCloudflareWorkerConfig } from "./local-config";
 
 vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
 
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("Worker build identity", () => {
-	it.each(["deploy", "versions upload"])(
+	it.each(["production", "deploy", "build"])(
 		"records the checked-out SHA and UTC time for %s",
 		async (command) => {
 			const root = await mkdtemp(join(tmpdir(), "octo-build-info-"));
@@ -29,7 +29,7 @@ describe("Worker build identity", () => {
 					cwd: root,
 					encoding: "utf8",
 				});
-				expect(await readFile(join(root, ".wrangler/build-info.ts"), "utf8")).toBe(
+				expect(await readFile(join(root, ".cloudflare/build-info.ts"), "utf8")).toBe(
 					`export const BUILD_INFO = ${JSON.stringify({ git_sha: sha, build_time: "2026-10-18T01:02:03.456Z" })};\n`,
 				);
 			} finally {
@@ -38,18 +38,21 @@ describe("Worker build identity", () => {
 		},
 	);
 
-	it.each([undefined, "dev", "types"])("uses unknown without git for %s", async (command) => {
-		const root = await mkdtemp(join(tmpdir(), "octo-build-info-"));
-		try {
-			expect(await generateBuildInfo(root, command)).toBe(0);
-			expect(execFileSync).not.toHaveBeenCalled();
-			expect(await readFile(join(root, ".wrangler/build-info.ts"), "utf8")).toBe(
-				'export const BUILD_INFO = {"git_sha":"unknown","build_time":"unknown"};\n',
-			);
-		} finally {
-			await rm(root, { recursive: true, force: true });
-		}
-	});
+	it.each([undefined, "development", "test"])(
+		"uses unknown without git for %s",
+		async (command) => {
+			const root = await mkdtemp(join(tmpdir(), "octo-build-info-"));
+			try {
+				expect(await generateBuildInfo(root, command)).toBe(0);
+				expect(execFileSync).not.toHaveBeenCalled();
+				expect(await readFile(join(root, ".cloudflare/build-info.ts"), "utf8")).toBe(
+					'export const BUILD_INFO = {"git_sha":"unknown","build_time":"unknown"};\n',
+				);
+			} finally {
+				await rm(root, { recursive: true, force: true });
+			}
+		},
+	);
 
 	it("fails a production build without a git checkout", async () => {
 		const root = await mkdtemp(join(tmpdir(), "octo-build-info-"));
@@ -57,28 +60,28 @@ describe("Worker build identity", () => {
 			vi.mocked(execFileSync).mockImplementation(() => {
 				throw new Error("not a git checkout");
 			});
-			await expect(generateBuildInfo(root, "deploy")).rejects.toThrow();
+			await expect(generateBuildInfo(root, "production")).rejects.toThrow();
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}
 	});
 
-	it("wires Wrangler's build hook and alias into the production CI packaging path", async () => {
-		const config = parse(await readFile("wrangler.toml", "utf8"));
-		expect(config.main).toBe("apps/web/src/server/index.ts");
-		expect(config.build).toMatchObject({ command: "bun run scripts/build-info.ts" });
-		expect(config.alias).toEqual({ "../../lib/build-info": "./.wrangler/build-info.ts" });
+	it("wires cf build and Build Output v1 into the production CI packaging path", async () => {
+		const worker = resolveCloudflareWorkerConfig("production");
+		expect(worker.entrypoint).toBe("src/server/index.ts");
+		const viteConfig = await readFile("apps/web/vite.config.ts", "utf8");
+		expect(viteConfig).toContain(".cloudflare/build-info.ts");
 		const workflow = await readFile(".github/workflows/quality-slots.yml", "utf8");
 		expect(workflow).toContain("b1-build:");
 		expect(workflow).toContain("bun run build");
 		expect(workflow).toContain("p1-package:");
-		expect(workflow).toContain(
-			"./node_modules/.bin/wrangler deploy --dry-run --outdir dist/worker",
-		);
+		expect(workflow).toContain("bun run deploy:check");
+		const webPkg = await readFile("apps/web/package.json", "utf8");
+		expect(webPkg).toContain("cf deploy --prebuilt --dry-run");
 	});
 
 	it("runs the CLI with development defaults", async () => {
-		vi.stubEnv("WRANGLER_COMMAND", "dev");
+		vi.stubEnv("CF_BUILD_MODE", "development");
 		expect(await main()).toBe(0);
 	});
 });

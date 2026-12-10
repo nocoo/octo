@@ -2,69 +2,79 @@ import { link, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { type FixtureD1Session, openFixtureD1 } from "../../scripts/fixture-d1";
-
-vi.mock("wrangler", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("wrangler")>();
-	return { ...actual, getPlatformProxy: vi.fn(actual.getPlatformProxy) };
-});
+import { openLocalD1 } from "../../scripts/local-d1";
 
 async function runPaths(base: string, name: string) {
-	const persist = join(base, ".wrangler/e2e", name);
-	const configPath = join(base, ".wrangler/e2e-run", name, "wrangler.toml");
+	const persist = join(base, ".cloudflare/e2e", name);
+	const configPath = join(base, ".cloudflare/e2e-run", name, "local.config.json");
 	await mkdir(join(persist, "v3"), { recursive: true });
 	await mkdir(dirname(configPath), { recursive: true });
 	await writeFile(
 		configPath,
-		`name = "octo-isolation-${name.toLowerCase()}"
-compatibility_date = "2026-04-01"
-[[d1_databases]]
-binding = "DB"
-database_name = "octo-db"
-database_id = "11111111-1111-1111-1111-111111111111"
-`,
+		JSON.stringify(
+			{
+				name: `octo-isolation-${name.toLowerCase()}`,
+				compatibilityDate: "2026-04-01",
+				port: 17059,
+				assets: {
+					directory: "/tmp/assets",
+					binding: "ASSETS",
+					runWorkerFirst: ["/api"],
+					notFoundHandling: "single-page-application",
+				},
+				d1: [
+					{
+						binding: "DB",
+						name: "octo-db",
+						id: "11111111-1111-1111-1111-111111111111",
+					},
+				],
+				r2: [{ binding: "FILES", name: "octo-files" }],
+			},
+			null,
+			2,
+		),
 	);
 	return { persist, configPath };
 }
+
 async function localProxy(paths: Awaited<ReturnType<typeof runPaths>>) {
-	return getPlatformProxy<{ DB: D1Database }>({
-		configPath: paths.configPath,
-		persist: { path: join(paths.persist, "v3") },
-		remoteBindings: false,
-		envFiles: [],
-	});
+	return openLocalD1(paths.persist, "11111111-1111-1111-1111-111111111111");
 }
+
 async function marker(db: D1Database) {
 	expect(await db.prepare("SELECT value FROM _test_marker WHERE key = 'env'").first()).toEqual({
 		value: "test",
 	});
 }
+
 async function seed(paths: Awaited<ReturnType<typeof runPaths>>, value: string) {
-	const proxy = await localProxy(paths);
+	const handle = await localProxy(paths);
 	try {
-		await proxy.env.DB.batch([
-			proxy.env.DB.prepare("CREATE TABLE _test_marker (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
-			proxy.env.DB.prepare("INSERT INTO _test_marker VALUES ('env', 'test')"),
+		await handle.db.batch([
+			handle.db.prepare("CREATE TABLE _test_marker (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
+			handle.db.prepare("INSERT INTO _test_marker VALUES ('env', 'test')"),
 		]);
-		await marker(proxy.env.DB);
-		await proxy.env.DB.batch([
-			proxy.env.DB.prepare("CREATE TABLE canary (value TEXT NOT NULL)"),
-			proxy.env.DB.prepare("INSERT INTO canary VALUES (?)").bind(value),
+		await marker(handle.db);
+		await handle.db.batch([
+			handle.db.prepare("CREATE TABLE canary (value TEXT NOT NULL)"),
+			handle.db.prepare("INSERT INTO canary VALUES (?)").bind(value),
 		]);
 	} finally {
-		await proxy.dispose();
+		await handle.dispose();
 	}
 }
+
 async function observe(paths: Awaited<ReturnType<typeof runPaths>>) {
-	const proxy = await localProxy(paths);
+	const handle = await localProxy(paths);
 	try {
-		await marker(proxy.env.DB);
+		await marker(handle.db);
 		return (
-			await proxy.env.DB.prepare("SELECT value FROM canary ORDER BY rowid").all<{ value: string }>()
+			await handle.db.prepare("SELECT value FROM canary ORDER BY rowid").all<{ value: string }>()
 		).results;
 	} finally {
-		await proxy.dispose();
+		await handle.dispose();
 	}
 }
 
@@ -74,6 +84,7 @@ describe("real SDK run storage isolation", () => {
 		async (kind) => {
 			const base = await realpath(await mkdtemp(join(tmpdir(), "octo-sdk-store-isolation-")));
 			let session: FixtureD1Session | undefined;
+			const openSpy = vi.fn(openLocalD1);
 			try {
 				const a = await runPaths(base, "A");
 				const b = await runPaths(base, "B");
@@ -101,10 +112,9 @@ describe("real SDK run storage isolation", () => {
 						await link(source, destination);
 					} else await symlink(source, destination);
 				}
-				const before = vi.mocked(getPlatformProxy).mock.calls.length;
 				let rejected = false;
 				try {
-					session = await openFixtureD1(b.persist, b.configPath);
+					session = await openFixtureD1(b.persist, b.configPath, openSpy);
 					await session.exec(["--command", "INSERT INTO canary VALUES ('B-write')"]);
 				} catch (err) {
 					rejected = err instanceof Error && err.message.includes("isolated");
@@ -112,12 +122,13 @@ describe("real SDK run storage isolation", () => {
 					await session?.dispose();
 					session = undefined;
 				}
-				const calls = vi.mocked(getPlatformProxy).mock.calls.length - before;
-				expect({ rejected, sdkCalls: calls, canary: await observe(a) }).toEqual({
-					rejected: kind !== "normal",
-					sdkCalls: kind === "normal" ? 1 : 0,
-					canary: [{ value: "A-original" }],
-				});
+				expect({ rejected, sdkCalls: openSpy.mock.calls.length, canary: await observe(a) }).toEqual(
+					{
+						rejected: kind !== "normal",
+						sdkCalls: kind === "normal" ? 1 : 0,
+						canary: [{ value: "A-original" }],
+					},
+				);
 				if (kind === "normal")
 					expect(await observe(b)).toEqual([{ value: "B-original" }, { value: "B-write" }]);
 			} finally {

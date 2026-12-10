@@ -3,45 +3,21 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, it, vi } from "vitest";
 import {
 	applyMigrations,
+	applyMigrationsAsync,
 	assertAsyncTestMarker,
 	assertTestMarker,
-	createD1Exec,
 	ensureLocalSchema,
 	readTestMarkerValue,
 	tableExists,
-	wranglerD1Args,
 	writeTestMarker,
 } from "./local-d1";
 import { migrationSqlForNode } from "./sqlite-test";
 
-const execute = vi.hoisted(() => vi.fn(() => "[]"));
-vi.mock("node:child_process", () => ({ execFileSync: execute }));
-
 describe("local-d1", () => {
-	it("builds local-only wrangler args", () => {
-		expect(wranglerD1Args(["--command", "SELECT 1"])).toEqual([
-			"d1",
-			"execute",
-			"octo-db",
-			"--local",
-			"--command",
-			"SELECT 1",
-		]);
-		expect(wranglerD1Args(["--json"], "persist", "cfg.toml")).toEqual([
-			"d1",
-			"execute",
-			"octo-db",
-			"--local",
-			"--persist-to=persist",
-			"--config=cfg.toml",
-			"--json",
-		]);
-		expect(wranglerD1Args([], "", "")).toEqual(["d1", "execute", "octo-db", "--local"]);
-	});
-
 	it("applies core schema once and requires the test marker", () => {
 		const db = new DatabaseSync(":memory:");
 		const d1 = (args: string[]): string => {
@@ -134,12 +110,38 @@ describe("local-d1", () => {
 		expect(readTestMarkerValue(d1)).toBeNull();
 	});
 
-	it("createD1Exec shells out locally", () => {
-		execute.mockReturnValue("[]");
-		const d1 = createD1Exec("/bin/echo", "/tmp", "persist", "cfg.toml");
-		expect(d1(["--json"])).toBe("[]");
-		expect(execute).toHaveBeenCalled();
-		ensureLocalSchema();
+	it("applies migrations asynchronously and disposes handle in ensureLocalSchema", async () => {
+		const batched: string[] = [];
+		const db = {
+			prepare: (sql: string) => ({
+				sql,
+				all: async () => {
+					if (sql.includes("sqlite_master")) return { results: [] };
+					if (sql.includes("pragma_table_info('memory_tags')")) {
+						return { results: [{ name: "position" }] };
+					}
+					return { results: [] };
+				},
+			}),
+			batch: async (stmts: Array<{ sql: string }>) => {
+				for (const s of stmts) batched.push(s.sql);
+				return [];
+			},
+		} as unknown as D1Database;
+		const dispose = vi.fn(async () => undefined);
+		await ensureLocalSchema("/tmp/state", async () => ({ db, dispose }));
+		expect(batched.length).toBeGreaterThan(0);
+		expect(dispose).toHaveBeenCalledOnce();
+
+		const dir = join(tmpdir(), `octo-mig-async-${Date.now()}`);
+		await mkdir(dir, { recursive: true });
+		await writeFile(join(dir, "0001_core.sql"), "SELECT 1;\n");
+		await writeFile(join(dir, "0002_extra.sql"), "CREATE TABLE extra (id TEXT);\n");
+		try {
+			await applyMigrationsAsync(db, dir);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("requires the async fixture marker before mutations", async () => {

@@ -1,44 +1,39 @@
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { root, runDev, viteArgs, wranglerSidecarArgs } from "./dev";
+import { cfDevArgs, runDev } from "./dev";
 
 describe("dev", () => {
-	it("uses the sidecar and vite ports", () => {
-		expect(wranglerSidecarArgs()).toEqual([
+	it("builds cf dev args for the dev port", () => {
+		expect(cfDevArgs()).toEqual([
 			"dev",
-			"--local",
+			"--mode",
+			"development",
+			"--",
+			"--host",
+			"127.0.0.1",
 			"--port",
-			"37059",
-			"--config",
-			join(root, ".wrangler.local.toml"),
-			"--var",
-			"RESOURCE_ENV:development",
+			"7059",
+			"--strictPort",
 		]);
-		expect(viteArgs()).toEqual(["--port", "7059", "--strictPort"]);
 	});
 
-	it("stops both processes when one exits", async () => {
-		const killed: string[] = [];
-		const commands: string[][] = [];
-		const spawn = (cmd: string[]) => {
-			commands.push(cmd);
-			const name = String(cmd[0]);
+	it("runs prepare and spawns cf dev inside apps/web", async () => {
+		const commands: Array<{ cmd: string[]; cwd: string }> = [];
+		const spawn = (cmd: string[], cwd: string) => {
+			commands.push({ cmd, cwd });
 			return {
-				exited: name.includes("vite") ? Promise.resolve(0) : new Promise<number>(() => undefined),
-				kill: () => {
-					killed.push(name);
-				},
+				exited: Promise.resolve(0),
+				kill: () => undefined,
 			};
 		};
 		const prepare = vi.fn();
 		expect(await runDev("/tmp", spawn, prepare)).toBe(0);
 		expect(prepare).toHaveBeenCalledWith("/tmp");
-		expect(killed.length).toBe(2);
-		expect(commands[0]).toEqual([
-			"/tmp/node_modules/.bin/wrangler",
-			...wranglerSidecarArgs(37059, "/tmp"),
+		expect(commands).toEqual([
+			{
+				cmd: ["/tmp/node_modules/.bin/cf", ...cfDevArgs(7059)],
+				cwd: "/tmp/apps/web",
+			},
 		]);
-		expect(commands[0]?.slice(-2)).toEqual(["--var", "RESOURCE_ENV:development"]);
 	});
 
 	it("returns 1 when the exit code is missing", async () => {

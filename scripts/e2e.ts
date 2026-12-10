@@ -1,6 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { parseEnv } from "node:util";
 import { Miniflare, type MiniflareOptions } from "miniflare";
 import { authorProfileOutboundFetch } from "../tests/fixtures/author-profile-outbound-data";
 import { ensureClientAssets } from "./ensure-dev-vars";
-import { tomlHasRemoteBinding } from "./gate-no-remote";
+import { valueHasRemoteTrue } from "./gate-no-remote";
 import {
 	generateJwksPair,
 	type JwksState,
@@ -18,37 +18,38 @@ import {
 	l2JwksUrl,
 	startJwksStub,
 } from "./jwks-stub";
-import { localWranglerConfig } from "./local-config";
-import { applyMigrations, assertTestMarker, type createD1Exec, writeTestMarker } from "./local-d1";
+import { buildLocalWorkerConfig } from "./local-config";
+import { applyMigrations, assertTestMarker, openLocalD1, writeTestMarker } from "./local-d1";
 import { bundleWorker, miniflareOptions } from "./miniflare";
 import { L2_JWKS_PORT, L2_WORKER_PORT } from "./ports";
+import { splitSqlQuery } from "./sql-split";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function persistDir(runId: string, base = root): string {
 	if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(runId)) throw new Error("invalid L2 run id");
-	return join(base, ".wrangler/e2e", runId);
+	return join(base, ".cloudflare/e2e", runId);
 }
 
-export function assertWranglerConfigLocal(toml: string): void {
-	if (tomlHasRemoteBinding(toml)) {
-		throw new Error("wrangler config enables remote bindings");
+export function assertLocalConfigJson(configJson: string): void {
+	const parsed = JSON.parse(configJson) as unknown;
+	if (valueHasRemoteTrue(parsed)) {
+		throw new Error("cloudflare config enables remote bindings");
 	}
 }
 
-export function rewriteWranglerConfig(
-	toml: string,
+export function createE2eLocalConfigJson(
 	port: number,
 	assetsDir: string,
 	mainPath: string,
 ): string {
-	return localWranglerConfig(
-		toml
-			.replaceAll("port = 37059", `port = ${port}`)
-			.replaceAll('directory = "./dist/client"', `directory = ${JSON.stringify(assetsDir)}`)
-			.replaceAll('main = "apps/web/src/server/index.ts"', `main = ${JSON.stringify(mainPath)}`)
-			.replace(/\n\[\[routes\]\]\npattern = "octo\.hexly\.ai"\ncustom_domain = true\n?/g, "\n"),
-	);
+	const config = buildLocalWorkerConfig({
+		mode: "test",
+		port,
+		assetsDir,
+		mainPath,
+	});
+	return `${JSON.stringify(config, null, 2)}\n`;
 }
 
 export function occupyingPid(port: number): string {
@@ -160,18 +161,17 @@ export async function createExclusiveDir(path: string): Promise<void> {
 
 export async function prepareE2eDbDirect(
 	persistTo: string,
-	config: string,
+	configPath: string,
 	migrationsDir = join(root, "migrations"),
+	open = openLocalD1,
 ): Promise<void> {
-	const { getPlatformProxy, unstable_splitSqlQuery } = await import("wrangler");
-	const proxy = await getPlatformProxy<{ DB: import("@cloudflare/workers-types").D1Database }>({
-		configPath: config,
-		persist: { path: join(persistTo, "v3") },
-		remoteBindings: false,
-		envFiles: [],
-	});
+	const parsed = JSON.parse(readFileSync(configPath, "utf8")) as {
+		d1?: Array<{ binding?: string; id?: string }>;
+	};
+	const databaseId = parsed.d1?.[0]?.id;
+	const handle = await open(persistTo, databaseId);
 	try {
-		const db = proxy.env.DB;
+		const db = handle.db;
 		await db.batch([
 			db.prepare(
 				"CREATE TABLE IF NOT EXISTS _test_marker (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -188,24 +188,24 @@ export async function prepareE2eDbDirect(
 		for (const file of readdirSync(migrationsDir)
 			.filter((name) => name.endsWith(".sql"))
 			.sort()) {
-			statements.push(...unstable_splitSqlQuery(readFileSync(join(migrationsDir, file), "utf8")));
+			statements.push(...splitSqlQuery(readFileSync(join(migrationsDir, file), "utf8")));
 		}
 		if (statements.length > 0) {
 			await db.batch(statements.map((sql) => db.prepare(sql)));
 		}
 	} finally {
-		await proxy.dispose();
+		await handle.dispose();
 	}
 }
 
 export async function prepareE2eDb(
 	persistTo: string,
 	config: string,
-	execFactory?: typeof createD1Exec,
+	execFactory?: () => (args: string[]) => string,
 ): Promise<void> {
 	await createExclusiveDir(persistTo);
 	if (execFactory) {
-		const d1 = execFactory(join(root, "node_modules/.bin/wrangler"), root, persistTo, config);
+		const d1 = execFactory();
 		writeTestMarker(d1);
 		assertTestMarker(d1);
 		applyMigrations(d1);
@@ -316,18 +316,16 @@ export async function runAuthorProfileRuntimeL2(options: {
 	const port = AUTHOR_PROFILE_L2_PORT;
 	const runId = `author-profile-${Date.now()}`;
 	const persistTo = persistDir(runId);
-	const tmp = join(root, ".wrangler/e2e-run", runId);
+	const tmp = join(root, ".cloudflare/e2e-run", runId);
 	await mkdir(join(tmp, "dist/client"), { recursive: true });
 	ensureClientAssets(join(tmp));
-	const configPath = join(tmp, "wrangler.toml");
-	const rootToml = await readFile(join(root, "wrangler.toml"), "utf8");
-	const rewritten = rewriteWranglerConfig(
-		rootToml,
+	const configPath = join(tmp, "local.config.json");
+	const configJson = createE2eLocalConfigJson(
 		port,
 		join(tmp, "dist/client"),
 		join(root, "tests/fixtures/worker.ts"),
 	);
-	await writeFile(configPath, rewritten);
+	await writeFile(configPath, configJson);
 	const envContents = authorProfileRuntimeEnvContents(options.jwksPort, port);
 	await writeFile(join(tmp, ".env"), envContents);
 	const [, , script] = await Promise.all([
@@ -337,7 +335,7 @@ export async function runAuthorProfileRuntimeL2(options: {
 			? Promise.resolve(options.script)
 			: (options.bundle ?? bundleWorker)(join(root, "tests/fixtures/worker.ts")),
 	]);
-	const profileConfig = miniflareOptions(rewritten, persistTo, script, parseEnv(envContents));
+	const profileConfig = miniflareOptions(configJson, persistTo, script, parseEnv(envContents));
 	attachAuthorProfileOutbound(profileConfig);
 	const runtime = new Miniflare(profileConfig);
 	try {
@@ -415,20 +413,17 @@ export async function runE2eApi(options: RunE2eOptions = {}): Promise<number> {
 	const runId = options.runId ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 	const port = options.port ?? L2_WORKER_PORT;
 	const persistTo = persistDir(runId);
-	const tmp = join(root, ".wrangler/e2e-run", runId);
+	const tmp = join(root, ".cloudflare/e2e-run", runId);
 	await mkdir(join(tmp, "dist/client"), { recursive: true });
 	ensureClientAssets(join(tmp));
-	const configPath = join(tmp, "wrangler.toml");
-	const rootToml = await readFile(join(root, "wrangler.toml"), "utf8");
-	const rewritten = rewriteWranglerConfig(
-		rootToml,
+	const configPath = join(tmp, "local.config.json");
+	const configJson = createE2eLocalConfigJson(
 		port,
 		join(tmp, "dist/client"),
 		join(root, "tests/fixtures/worker.ts"),
 	);
-	assertWranglerConfigLocal(rootToml);
-	assertWranglerConfigLocal(rewritten);
-	await writeFile(configPath, rewritten);
+	assertLocalConfigJson(configJson);
+	await writeFile(configPath, configJson);
 	const envFile = join(tmp, ".env");
 	const jwksPort = options.jwksPort ?? L2_JWKS_PORT;
 	await writeFile(envFile, e2eEnvContents(jwksPort, port));
@@ -468,7 +463,7 @@ export async function runE2eApi(options: RunE2eOptions = {}): Promise<number> {
 		const script = await (options.bundle ?? bundleWorker)(join(root, "tests/fixtures/worker.ts"));
 		if (interrupted) throw new Error("L2 interrupted");
 		const config = miniflareOptions(
-			rewritten,
+			configJson,
 			persistTo,
 			script,
 			parseEnv(e2eEnvContents(jwksPort, port)),

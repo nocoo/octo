@@ -2,50 +2,48 @@ import { link, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { D1Database } from "@cloudflare/workers-types";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDirectSqliteD1, openFixtureD1, waitForFixtureBackground } from "./fixture-d1";
+import type { LocalD1Handle } from "./local-d1";
 
-const platform = vi.hoisted(() => ({ open: vi.fn(), split: vi.fn<(sql: string) => string[]>() }));
-vi.mock("wrangler", () => ({
-	getPlatformProxy: platform.open,
-	unstable_splitSqlQuery: platform.split,
-}));
 const dirs: string[] = [];
 afterEach(async () => {
 	for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
 });
-beforeEach(() => {
-	platform.open.mockReset();
-	platform.split.mockReset().mockImplementation((sql) => [sql]);
+
+const safeConfig = JSON.stringify({
+	name: "octo-fixture",
+	compatibilityDate: "2026-04-01",
+	d1: [{ binding: "DB", name: "octo-db", id: "11111111-1111-1111-1111-111111111111" }],
 });
 
-const safeConfig = `name = "octo-fixture"
-compatibility_date = "2026-04-01"
-[[d1_databases]]
-binding = "DB"
-database_name = "octo-db"
-database_id = "11111111-1111-1111-1111-111111111111"
-`;
 async function layout(config = safeConfig) {
 	const base = await realpath(await mkdtemp(join(tmpdir(), "octo-fixture-proxy-")));
 	dirs.push(base);
-	const persist = join(base, ".wrangler/e2e/run");
-	const configPath = join(base, ".wrangler/e2e-run/run/wrangler.toml");
+	const persist = join(base, ".cloudflare/e2e/run");
+	const configPath = join(base, ".cloudflare/e2e-run/run/local.config.json");
 	await mkdir(join(persist, "v3"), { recursive: true });
-	await mkdir(join(base, ".wrangler/e2e-run/run"), { recursive: true });
+	await mkdir(join(base, ".cloudflare/e2e-run/run"), { recursive: true });
 	await writeFile(configPath, config);
 	return { base, persist, configPath };
 }
+
 function binding() {
 	const first = vi.fn(async (): Promise<unknown> => ({ value: "test" }));
 	const prepare = vi.fn((sql: string) => ({ sql, first }));
 	const batch = vi.fn(async (_statements: unknown[]) => [{ results: [{ n: 1 }], success: true }]);
 	const dispose = vi.fn(async () => {});
-	platform.open.mockResolvedValue({ env: { DB: { prepare, batch } }, dispose });
-	return { first, prepare, batch, dispose };
+	const open = vi.fn(
+		async (): Promise<LocalD1Handle> => ({
+			db: { prepare, batch } as unknown as D1Database,
+			dispose,
+		}),
+	);
+	return { first, prepare, batch, dispose, open };
 }
 
-describe("official local fixture D1 runtime", () => {
+describe("local fixture D1 runtime", () => {
 	it("awaits the worker background barrier before using shared local storage", async () => {
 		const request = vi.fn(async () => Response.json({ drained: true }));
 		await waitForFixtureBackground("http://127.0.0.1:17059", request);
@@ -61,23 +59,16 @@ describe("official local fixture D1 runtime", () => {
 		).rejects.toThrow("background barrier failed");
 	});
 
-	it("shares CLI v3 persistence with explicit local-only options and uses the official SQL splitter", async () => {
+	it("shares v3 persistence with explicit local-only options and splits SQL safely", async () => {
 		const f = await layout();
 		const b = binding();
-		const session = await openFixtureD1(f.persist, f.configPath);
-		expect(platform.open).toHaveBeenCalledExactlyOnceWith({
-			configPath: f.configPath,
-			persist: { path: join(f.persist, "v3") },
-			remoteBindings: false,
-			envFiles: [],
-		});
+		const session = await openFixtureD1(f.persist, f.configPath, b.open);
+		expect(b.open).toHaveBeenCalledExactlyOnceWith(
+			f.persist,
+			"11111111-1111-1111-1111-111111111111",
+		);
 		const sql =
 			"INSERT INTO t VALUES ('quoted ; text'); CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; SELECT 2; END; SELECT 3;";
-		platform.split.mockReturnValueOnce([
-			"INSERT INTO t VALUES ('quoted ; text')",
-			"CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; SELECT 2; END",
-			"SELECT 3",
-		]);
 		expect(JSON.parse(await session.exec(["--command", sql, "--json"]))).toEqual([
 			{ results: [{ n: 1 }], success: true },
 		]);
@@ -88,7 +79,6 @@ describe("official local fixture D1 runtime", () => {
 			}),
 			expect.objectContaining({ sql: "SELECT 3" }),
 		]);
-		expect(platform.split).toHaveBeenCalledExactlyOnceWith(sql);
 		expect(b.first).toHaveBeenCalledTimes(2);
 		await session.dispose();
 		await session.dispose();
@@ -102,25 +92,27 @@ describe("official local fixture D1 runtime", () => {
 			const f = await layout();
 			const b = binding();
 			b.first.mockResolvedValue(marker);
-			await expect(openFixtureD1(f.persist, f.configPath)).rejects.toThrow("env=test");
+			await expect(openFixtureD1(f.persist, f.configPath, b.open)).rejects.toThrow("env=test");
 			expect(b.batch).not.toHaveBeenCalled();
 			expect(b.dispose).toHaveBeenCalledTimes(1);
 		},
 	);
+
 	it("disposes on marker read errors and never retries runtime startup failures", async () => {
 		const f = await layout();
 		const b = binding();
 		b.first.mockRejectedValue(new Error("missing table"));
-		await expect(openFixtureD1(f.persist, f.configPath)).rejects.toThrow("env=test");
+		await expect(openFixtureD1(f.persist, f.configPath, b.open)).rejects.toThrow("env=test");
 		expect(b.dispose).toHaveBeenCalledTimes(1);
-		platform.open.mockRejectedValueOnce(new Error("runtime failed"));
-		await expect(openFixtureD1(f.persist, f.configPath)).rejects.toThrow("runtime failed");
-		expect(platform.open).toHaveBeenCalledTimes(2);
+		b.open.mockRejectedValueOnce(new Error("runtime failed"));
+		await expect(openFixtureD1(f.persist, f.configPath, b.open)).rejects.toThrow("runtime failed");
+		expect(b.open).toHaveBeenCalledTimes(2);
 	});
+
 	it("checks ownership before every SQL operation and propagates execution failures without retry", async () => {
 		const f = await layout();
 		const b = binding();
-		const session = await openFixtureD1(f.persist, f.configPath);
+		const session = await openFixtureD1(f.persist, f.configPath, b.open);
 		try {
 			b.first.mockResolvedValueOnce({ value: "production" });
 			await expect(session.exec(["--command", "DELETE FROM t"])).rejects.toThrow("env=test");
@@ -132,6 +124,7 @@ describe("official local fixture D1 runtime", () => {
 			await session.dispose();
 		}
 	});
+
 	it.each(
 		[
 			[],
@@ -144,7 +137,7 @@ describe("official local fixture D1 runtime", () => {
 	)("rejects unsupported fixture arguments $args", async ({ args }) => {
 		const f = await layout();
 		const b = binding();
-		const session = await openFixtureD1(f.persist, f.configPath);
+		const session = await openFixtureD1(f.persist, f.configPath, b.open);
 		try {
 			await expect(session.exec(args)).rejects.toThrow("fixture SQL");
 			expect(b.batch).not.toHaveBeenCalled();
@@ -152,10 +145,11 @@ describe("official local fixture D1 runtime", () => {
 			await session.dispose();
 		}
 	});
+
 	it("surfaces disposal failure rather than silently leaking a runtime", async () => {
 		const f = await layout();
 		const b = binding();
-		const session = await openFixtureD1(f.persist, f.configPath);
+		const session = await openFixtureD1(f.persist, f.configPath, b.open);
 		b.dispose.mockRejectedValueOnce(new Error("dispose failed"));
 		await expect(session.dispose()).rejects.toThrow("dispose failed");
 	});
@@ -164,44 +158,46 @@ describe("official local fixture D1 runtime", () => {
 		"rejects unsafe %s paths before booting",
 		async (kind) => {
 			const f = await layout();
-			binding();
+			const b = binding();
 			const persist =
 				kind === "relative"
 					? "state"
 					: kind === "daily"
-						? join(f.base, ".wrangler/state")
+						? join(f.base, ".cloudflare/state")
 						: f.persist;
 			const configPath =
 				kind === "other-run"
 					? f.configPath.replace("e2e-run/run/", "e2e-run/other/")
 					: kind === "other-config"
-						? join(f.base, "wrangler.toml")
+						? join(f.base, "cloudflare.config.ts")
 						: f.configPath;
-			await expect(openFixtureD1(persist, configPath)).rejects.toThrow("isolated");
-			expect(platform.open).not.toHaveBeenCalled();
+			await expect(openFixtureD1(persist, configPath, b.open)).rejects.toThrow("isolated");
+			expect(b.open).not.toHaveBeenCalled();
 		},
 	);
+
 	it.each(["config", "v3"])("rejects %s symlink escapes before booting", async (kind) => {
 		const f = await layout();
-		binding();
+		const b = binding();
 		if (kind === "v3") {
 			await rm(join(f.persist, "v3"), { recursive: true });
 			await symlink(f.base, join(f.persist, "v3"));
 		} else {
 			await rm(f.configPath);
-			await writeFile(join(f.base, "other.toml"), safeConfig);
-			await symlink(join(f.base, "other.toml"), f.configPath);
+			await writeFile(join(f.base, "other.json"), safeConfig);
+			await symlink(join(f.base, "other.json"), f.configPath);
 		}
-		await expect(openFixtureD1(f.persist, f.configPath)).rejects.toThrow("isolated");
-		expect(platform.open).not.toHaveBeenCalled();
+		await expect(openFixtureD1(f.persist, f.configPath, b.open)).rejects.toThrow("isolated");
+		expect(b.open).not.toHaveBeenCalled();
 	});
+
 	it.each([
 		{ path: "d1", hardlink: false },
 		{ path: "d1/miniflare-D1DatabaseObject", hardlink: false },
 		{ path: "d1/miniflare-D1DatabaseObject/store.sqlite", hardlink: false },
 		{ path: "d1/miniflare-D1DatabaseObject/store.sqlite", hardlink: true },
 	])(
-		"rejects nested storage alias $path (hardlink=$hardlink) before the SDK",
+		"rejects nested storage alias $path (hardlink=$hardlink) before booting",
 		async ({ path, hardlink }) => {
 			const a = await layout();
 			const b = await layout();
@@ -212,35 +208,37 @@ describe("official local fixture D1 runtime", () => {
 			await mkdir(dirname(destination), { recursive: true });
 			if (hardlink) await link(leaf, destination);
 			else await symlink(join(a.persist, "v3", path), destination);
-			binding();
-			await expect(openFixtureD1(b.persist, b.configPath)).rejects.toThrow("isolated");
-			expect(platform.open).not.toHaveBeenCalled();
+			const m = binding();
+			await expect(openFixtureD1(b.persist, b.configPath, m.open)).rejects.toThrow("isolated");
+			expect(m.open).not.toHaveBeenCalled();
 			expect(await readFile(leaf, "utf8")).toBe("original canary");
 		},
 	);
+
 	it("accepts ordinary nested directories and singly linked SQLite files", async () => {
 		const f = await layout();
 		const leaf = join(f.persist, "v3/d1/miniflare-D1DatabaseObject/store.sqlite");
 		await mkdir(dirname(leaf), { recursive: true });
 		await writeFile(leaf, "normal file");
 		const b = binding();
-		const session = await openFixtureD1(f.persist, f.configPath);
+		const session = await openFixtureD1(f.persist, f.configPath, b.open);
 		await session.dispose();
 		expect(b.dispose).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([
-		"invalid = [",
-		safeConfig + ["remote", " = ", "true"].join(""),
-		`${safeConfig}\n[[vectorize]]\nbinding="VEC"\nindex_name="unsupported"\n`,
-		`${safeConfig}\n[[routes]]\npattern="example.com"\n`,
-		safeConfig.replace('binding = "DB"', 'binding = "OTHER"'),
-		safeConfig.replace("[[d1_databases]]", "[[other_databases]]"),
+		"invalid {",
+		JSON.stringify({ ...JSON.parse(safeConfig), dev: { ["remote"]: true } }),
+		JSON.stringify({ ...JSON.parse(safeConfig), vectorize: [{ binding: "VEC" }] }),
+		JSON.stringify({ ...JSON.parse(safeConfig), routes: [{ pattern: "example.com" }] }),
+		JSON.stringify({ ...JSON.parse(safeConfig), domains: ["example.com"] }),
+		safeConfig.replace('"binding":"DB"', '"binding":"OTHER"'),
+		safeConfig.replace('"d1"', '"other"'),
 	])("rejects unsafe configuration before runtime creation", async (config) => {
 		const f = await layout(config);
-		binding();
-		await expect(openFixtureD1(f.persist, f.configPath)).rejects.toThrow();
-		expect(platform.open).not.toHaveBeenCalled();
+		const b = binding();
+		await expect(openFixtureD1(f.persist, f.configPath, b.open)).rejects.toThrow();
+		expect(b.open).not.toHaveBeenCalled();
 	});
 
 	it("opens an isolated direct SQLite store, enforces _test_marker, and executes queries", async () => {

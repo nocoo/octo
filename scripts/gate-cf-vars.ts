@@ -15,63 +15,58 @@ export function parseExampleKeys(text: string): string[] {
 		.map((line) => line.slice(0, line.indexOf("=")));
 }
 
-export function parseTomlVarsKeys(text: string): string[] {
+export function parseConfigTextVarKeys(configText: string): string[] {
 	const keys: string[] = [];
-	let inVars = false;
-	for (const raw of text.split("\n")) {
-		const line = raw.trim();
-		if (line.startsWith("[") && line.endsWith("]")) {
-			inVars = line === "[vars]";
-			continue;
-		}
-		if (inVars && line.includes("=")) {
-			keys.push(line.slice(0, line.indexOf("=")).trim());
+	const matches = configText.matchAll(/\b([A-Z][A-Z0-9_]+)\s*:\s*\{\s*type\s*:\s*["']text["']/g);
+	for (const match of matches) {
+		if (match[1]) {
+			keys.push(match[1]);
 		}
 	}
 	return keys;
 }
 
-export function wranglerVarsViolations(toml: string, example: string): string[] {
+export function cfVarsViolations(configText: string, example: string): string[] {
 	const issues: string[] = [];
 	const exampleKeys = new Set(parseExampleKeys(example));
-	const varsKeys = parseTomlVarsKeys(toml);
+	const varsKeys = parseConfigTextVarKeys(configText);
 	for (const secret of SECRET_VAR_NAMES) {
 		if (!exampleKeys.has(secret)) {
 			issues.push(`dev.vars.example missing ${secret}`);
 		}
-		if (new RegExp(`\\b${secret}\\b`).test(toml)) {
-			issues.push(`wrangler.toml must not contain secret ${secret}`);
+		if (new RegExp(`\\b${secret}\\b`).test(configText)) {
+			issues.push(`cloudflare.config.ts must not contain secret ${secret}`);
 		}
 	}
 	for (const key of varsKeys) {
 		if ((SECRET_VAR_NAMES as readonly string[]).includes(key)) {
-			issues.push(`[vars] contains secret ${key}`);
+			issues.push(`env text var contains secret ${key}`);
 		} else if (!exampleKeys.has(key)) {
-			issues.push(`[vars] key ${key} is missing from dev.vars.example`);
+			issues.push(`env text var ${key} is missing from dev.vars.example`);
 		}
 	}
 	return issues;
 }
 
-export async function runGateWranglerVars(
-	tomlPath = "wrangler.toml",
+export async function runGateCfVars(
+	configPath = "apps/web/cloudflare.config.ts",
 	examplePath = "dev.vars.example",
 ): Promise<number> {
-	const toml = await readFile(tomlPath, "utf8");
+	const configText = await readFile(configPath, "utf8");
 	const example = await readFile(examplePath, "utf8");
-	const issues = wranglerVarsViolations(toml, example);
+	const issues = cfVarsViolations(configText, example);
 	if (issues.length > 0) {
 		for (const issue of issues) {
 			console.error(issue);
 		}
 		return 1;
 	}
-	console.log("gate:wrangler-vars passed");
+	console.log("gate:cf-vars passed");
 	return 0;
 }
 
 export async function main(): Promise<number> {
-	return runGateWranglerVars();
+	return runGateCfVars();
 }
 
 await runIfMain(import.meta, main);

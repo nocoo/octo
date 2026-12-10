@@ -21,7 +21,6 @@ export default defineConfig({
 		maxWorkers: 1,
 		isolate: false,
 		sequence: { shuffle: false, sequencer: E2ESequencer },
-		server: { deps: { inline: ["wrangler"] } },
 		hookTimeout: 180_000,
 		testTimeout: 120_000,
 	},

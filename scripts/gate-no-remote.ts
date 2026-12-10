@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { parse } from "smol-toml";
 import { runIfMain } from "./cli";
 import { collectTsFiles } from "./fs-walk";
 
@@ -24,20 +23,11 @@ export function valueHasRemoteTrue(value: unknown): boolean {
 	return false;
 }
 
-export function tomlHasRemoteBinding(text: string): boolean {
-	try {
-		return valueHasRemoteTrue(parse(text));
-	} catch {
-		return true;
-	}
-}
-
 export async function scanRemote(files: string[]): Promise<string[]> {
 	const hits: string[] = [];
 	for (const file of files) {
 		const text = await readFile(file, "utf8");
-		const forbidden = file.endsWith(".toml") ? tomlHasRemoteBinding(text) : remoteViolation(text);
-		if (forbidden) {
+		if (remoteViolation(text)) {
 			hits.push(file);
 		}
 	}
@@ -46,14 +36,14 @@ export async function scanRemote(files: string[]): Promise<string[]> {
 
 export async function runGateNoRemote(root = "."): Promise<number> {
 	const files = [
-		`${root}/wrangler.toml`,
+		`${root}/apps/web/cloudflare.config.ts`,
 		...(await collectTsFiles(`${root}/scripts`)),
 		...(await collectTsFiles(`${root}/tests`)),
 	];
 	const hits = await scanRemote(files);
 	if (hits.length > 0) {
 		for (const hit of hits) {
-			console.error(`${hit}: forbidden remote wrangler usage`);
+			console.error(`${hit}: forbidden remote Cloudflare usage`);
 		}
 		return 1;
 	}
