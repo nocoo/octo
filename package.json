@@ -36,7 +36,7 @@
 		"@biomejs/biome": "2.6.10",
 		"@cloudflare/vite-plugin": "2.0.3",
 		"@cloudflare/workers-types": "5.20261129.1",
-		"@playwright/test": "1.65.2",
+		"@playwright/test": "1.66.0",
 		"@tailwindcss/vite": "^4.1.0",
 		"@types/bun": "1.4.5",
 		"@types/react": "^19.3.3",
