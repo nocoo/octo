@@ -3,9 +3,7 @@ import { Store } from "../lib/store";
 import { type LibraryMemory, libraryError } from "./library";
 
 export type BulkAction =
-	| { kind: "tag"; tags: string[] }
-	| { kind: "move"; space: string }
-	| { kind: "delete" };
+	{ kind: "tag"; tags: string[] } | { kind: "move"; space: string } | { kind: "delete" };
 interface BulkState {
 	busy: boolean;
 	error: string | null;
