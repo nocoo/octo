@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5 — 2026-12-18
+
+### Changed
+
+- Bump `nocoo/base-ci` pins to `v2026.27` and CI Node.js to `26.15.1` (CVE-2026-143945).
+
 ## 0.8.4 — 2026-11-18
 
 ### Fixed
