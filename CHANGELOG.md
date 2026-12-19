@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.6 — 2026-12-19
+
+### Changed
+
+- Migrate to Bun 1.5 native tooling (`bun fmt`, `bun lint`, `bun check`, `bun test` via `bunfig.toml` and `.githooks/*`), replacing Biome, Vitest, and Husky.
+- Bump `nocoo/base-ci` pins to `v2026.28` and switch CI quality slots to `bun-check`, `bun-lint-fmt`, and `bun-test` (90% line and function coverage floors).
+- Remove unused `smol-toml` devDependency.
+
 ## 0.8.5 — 2026-12-18
 
 ### Changed
