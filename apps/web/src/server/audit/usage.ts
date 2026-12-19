@@ -25,14 +25,20 @@ export function usageIncrement(db: D1Database, auditId: string): D1PreparedState
 		.bind(auditId);
 }
 
-export async function rollupUsage(db: D1Database): Promise<void> {
+const ROLLUP_WINDOW_DAYS = 2;
+
+export async function rollupUsage(db: D1Database, nowMs = Date.now()): Promise<void> {
+	const windowStart = new Date(nowMs);
+	windowStart.setUTCHours(0, 0, 0, 0);
+	const sinceMs = windowStart.getTime() - ROLLUP_WINDOW_DAYS * 86_400_000;
 	await db
 		.prepare(
 			`INSERT INTO usage_daily (day, key_id, calls, errors, writes, bytes_in, bytes_out)
-			${USAGE_SELECT} GROUP BY 1, 2
+			${USAGE_SELECT} AND at >= ? GROUP BY 1, 2
 			ON CONFLICT(day, key_id) DO UPDATE SET
 				calls = excluded.calls, errors = excluded.errors, writes = excluded.writes,
 				bytes_in = excluded.bytes_in, bytes_out = excluded.bytes_out`,
 		)
+		.bind(sinceMs)
 		.run();
 }

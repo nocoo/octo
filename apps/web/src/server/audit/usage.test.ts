@@ -26,7 +26,7 @@ describe("usage rollup", () => {
 		auditRow(sqlite, { id: "other", at: now, actor: "key:BBBBBBBBBBBB", method: "PATCH" });
 		auditRow(sqlite, { id: "anonymous", actor: "anonymous", status: 401 });
 		auditRow(sqlite, { id: "admin", actor: "admin:person@example.com", method: "DELETE" });
-		await rollupUsage(db);
+		await rollupUsage(db, now);
 		const first = sqlite.prepare("SELECT * FROM usage_daily ORDER BY day, key_id").all();
 		expect(first).toEqual([
 			{
@@ -57,14 +57,19 @@ describe("usage rollup", () => {
 				bytes_out: 0,
 			},
 		]);
-		await rollupUsage(db);
+		await rollupUsage(db, now);
 		expect(sqlite.prepare("SELECT * FROM usage_daily ORDER BY day, key_id").all()).toEqual(first);
 		auditRow(sqlite, { id: "late", at: now - 2, method: "PUT", bytes_in: 17 });
-		await rollupUsage(db);
+		await rollupUsage(db, now);
 		expect(
 			sqlite.prepare("SELECT * FROM usage_daily WHERE day = '2026-10-16'").get(),
 		).toMatchObject({ calls: 2, writes: 1, bytes_in: 19, bytes_out: 3 });
-		expect(sqlite.prepare("SELECT count(*) AS n FROM audit_log").get()).toEqual({ n: 9 });
+		auditRow(sqlite, { id: "stale", at: now - 4 * 86_400_000, method: "POST", bytes_in: 99 });
+		await rollupUsage(db, now);
+		expect(
+			sqlite.prepare("SELECT * FROM usage_daily WHERE day = '2026-10-13'").get(),
+		).toBeUndefined();
+		expect(sqlite.prepare("SELECT count(*) AS n FROM audit_log").get()).toEqual({ n: 10 });
 		sqlite.close();
 	});
 

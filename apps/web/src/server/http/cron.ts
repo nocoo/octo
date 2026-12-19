@@ -10,7 +10,7 @@ export const IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export async function runScheduledTasks(env: Env, now?: number): Promise<{ purged: number }> {
 	const [purged] = await Promise.all([
 		purgeIdempotencyOlderThan(env.DB, (now ?? Date.now()) - IDEMPOTENCY_RETENTION_MS),
-		rollupUsage(env.DB),
+		rollupUsage(env.DB, now),
 		runDerivedTasks(env, now),
 		cleanupExternalFiles(env),
 		backfillWordIndex(env.DB),

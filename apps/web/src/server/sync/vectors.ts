@@ -458,19 +458,49 @@ export async function synchronizeVectors(
 		}
 	}
 	if (store.query) {
-		const candidates = await env.DB.prepare(
-			`SELECT job.memory_id, job.generation, mv.content_hash, mv.vector, mv.dim
-			FROM vector_sync_jobs job JOIN memory_vectors mv ON mv.memory_id = job.memory_id
-			JOIN memories memory ON memory.id = job.memory_id
-			JOIN embedding_profiles profile ON profile.id = mv.profile_id
-			WHERE job.synced_generation = job.generation AND job.lease_token IS NULL AND job.dead_at IS NULL
-			AND (job.visible_generation IS NULL OR job.visible_generation != job.generation)
-			AND mv.profile_id = ? AND mv.indexed_at IS NOT NULL AND mv.content_hash = memory.content_hash
-			AND profile.active = 1 AND mv.embedding_model = profile.model AND mv.dim = profile.dims
-			AND memory.deleted_at IS NULL AND (? IS NULL OR job.memory_id IN (SELECT value FROM json_each(?)))
-			ORDER BY mv.indexed_at, job.memory_id LIMIT ?`,
-		)
-			.bind(profileId, target, target, limit)
+		const candidateSql =
+			target === null
+				? `WITH picked AS (
+					SELECT job.memory_id, job.generation, mv.content_hash, mv.dim, mv.indexed_at
+					FROM vector_sync_jobs job
+					CROSS JOIN memory_vectors mv ON mv.memory_id = job.memory_id
+					CROSS JOIN memories memory ON memory.id = job.memory_id
+					CROSS JOIN embedding_profiles profile ON profile.id = mv.profile_id
+					WHERE job.synced_generation = job.generation AND job.lease_token IS NULL AND job.dead_at IS NULL
+					AND (job.visible_generation IS NULL OR job.visible_generation != job.generation)
+					AND mv.profile_id = ? AND mv.indexed_at IS NOT NULL AND mv.content_hash = memory.content_hash
+					AND profile.active = 1 AND mv.embedding_model = profile.model AND mv.dim = profile.dims
+					AND memory.deleted_at IS NULL
+					ORDER BY mv.indexed_at, job.memory_id LIMIT ?
+				)
+				SELECT p.memory_id, p.generation, p.content_hash, mv.vector, p.dim
+				FROM picked p
+				JOIN memory_vectors mv ON mv.memory_id = p.memory_id AND mv.profile_id = ?
+				ORDER BY p.indexed_at, p.memory_id`
+				: `WITH targets AS (
+					SELECT DISTINCT value AS memory_id FROM json_each(?)
+				), picked AS (
+					SELECT job.memory_id, job.generation, mv.content_hash, mv.dim, mv.indexed_at
+					FROM targets t
+					CROSS JOIN vector_sync_jobs job ON job.memory_id = t.memory_id
+					CROSS JOIN memory_vectors mv ON mv.memory_id = job.memory_id
+					CROSS JOIN memories memory ON memory.id = job.memory_id
+					CROSS JOIN embedding_profiles profile ON profile.id = mv.profile_id
+					WHERE job.synced_generation = job.generation AND job.lease_token IS NULL AND job.dead_at IS NULL
+					AND (job.visible_generation IS NULL OR job.visible_generation != job.generation)
+					AND mv.profile_id = ? AND mv.indexed_at IS NOT NULL AND mv.content_hash = memory.content_hash
+					AND profile.active = 1 AND mv.embedding_model = profile.model AND mv.dim = profile.dims
+					AND memory.deleted_at IS NULL
+					ORDER BY mv.indexed_at, job.memory_id LIMIT ?
+				)
+				SELECT p.memory_id, p.generation, p.content_hash, mv.vector, p.dim
+				FROM picked p
+				JOIN memory_vectors mv ON mv.memory_id = p.memory_id AND mv.profile_id = ?
+				ORDER BY p.indexed_at, p.memory_id`;
+		const candidateParams =
+			target === null ? [profileId, limit, profileId] : [target, profileId, limit, profileId];
+		const candidates = await env.DB.prepare(candidateSql)
+			.bind(...candidateParams)
 			.all<{
 				memory_id: string;
 				generation: number;
