@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { APP_VERSION, versionLabel } from "../../lib/version";
 import { fetchAuthorProfile } from "./author-profile";
 
@@ -131,16 +131,15 @@ describe("author profile enrichment", () => {
 		expect(timeout).toHaveBeenCalledWith(2500);
 	});
 
-	it.each([null, [], "profile", {}, { name: " ", avatar: 42 }])(
-		"treats an incomplete profile as optional identity data: %j",
-		async (payload) => {
+	for (const payload of [null, [], "profile", {}, { name: " ", avatar: 42 }]) {
+		it(`treats an incomplete profile as optional identity data: ${JSON.stringify(payload)}`, async () => {
 			vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload)));
 			expect(await fetchAuthorProfile("owner@example.test")).toEqual({
 				name: null,
 				avatar: null,
 			});
-		},
-	);
+		});
+	}
 
 	it.each([
 		"not a URL",

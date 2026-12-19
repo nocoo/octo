@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { fixture, SECRET, SETTINGS } from "./__tests__/fixture";
 import { BACKFILL_TEXT_MAX_CHARS, backfillMemory } from "./backfill";
 import { saveEmbeddingSettings } from "./config";
@@ -31,10 +31,10 @@ describe("post-commit embedding backfill", () => {
 			vi.spyOn(statement, "bind").mockImplementation((...values) => {
 				const bound = bind(...values);
 				const run = bound.run.bind(bound);
-				vi.spyOn(bound, "run").mockImplementation(async () => {
+				vi.spyOn(bound, "run").mockImplementation((async () => {
 					const result = await run();
 					return { ...result, meta: { ...result.meta, changes: result.meta.changes * 3 } };
-				});
+				}) as typeof bound.run);
 				return bound;
 			});
 			return statement;

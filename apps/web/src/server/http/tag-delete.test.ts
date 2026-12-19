@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { execution } from "../audit/__tests__/app";
 import { mintApiKey } from "../auth/api-key";

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { ADMIN_ORIGIN_PROD } from "../../apps/web/src/server/auth/origin";
 import { indexText } from "../../apps/web/src/server/search/tokenizer";
 import { L2_ACCESS_AUD, l2AccessIss, loadJwksState, signAccessJwt } from "../../scripts/jwks-stub";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { createApp } from "../index";
 import { listedRoutes, routeKey, TESTED_API_ROUTES } from "./inventory";
 

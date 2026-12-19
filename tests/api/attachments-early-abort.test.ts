@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createConnection } from "node:net";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { MAX_ATTACHMENT_BYTES } from "../../apps/web/src/server/attachments/content-type";
 import { MAX_MULTIPART_OVERHEAD_BYTES } from "../../apps/web/src/server/attachments/upload";
 import { e2eFetch } from "../../scripts/e2e-fetch";
@@ -26,7 +26,7 @@ describe("attachment transport ownership", () => {
 			const probe = crypto.randomUUID();
 			const tail = Promise.withResolvers<void>();
 			const response = Promise.withResolvers<{ status: number; body: string }>();
-			let tailReleased = false;
+			const tailReleased = false;
 			let eofSent = false;
 			let sent = 0;
 			const target = new URL(base);
@@ -116,7 +116,6 @@ describe("attachment transport ownership", () => {
 				expect(sent).toBeLessThanOrEqual(budget);
 				expect(eofSent).toBe(false);
 			} finally {
-				tailReleased = true;
 				tail.resolve();
 				await sending;
 				await peerEnded;

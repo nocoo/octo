@@ -118,7 +118,7 @@ async function verifyJwt(
 	if (header.alg !== "RS256") {
 		throw unauthenticated();
 	}
-	let ok = false;
+	let ok: boolean;
 	try {
 		const key = await crypto.subtle.importKey(
 			"jwk",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { base64UrlDecode, base64UrlEncode } from "./base64url";
 
 describe("base64url", () => {

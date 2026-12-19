@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ACCESS_AUD, ACCESS_TEAM_DOMAIN } from "./access-config";
 
 describe("access-config", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { isoUtc, listEnvelope, serializeSpace, serializeTag } from "./http";
 
 describe("http serializers", () => {

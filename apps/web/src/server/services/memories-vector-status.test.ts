@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { parseOps } from "../auth/authorize";
 import { fixture, SETTINGS } from "../settings/__tests__/fixture";
 import { saveEmbeddingSettings } from "../settings/config";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { auditRow, queryFixture } from "./__tests__/queries";
 import { rollupUsage } from "./usage";
 

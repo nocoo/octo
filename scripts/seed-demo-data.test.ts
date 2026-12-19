@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { MEMORY_TYPES, memoryCreateSchema } from "../apps/web/src/lib/schema/memory";
 import { demoMemories, demoSpaces } from "./seed-demo-data";
 

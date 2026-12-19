@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { runDev } from "./dev";
 import { runDevServer } from "./dev-server";
 import { LOCAL_CF_CONFIG, resolveCloudflareWorkerConfig } from "./local-config";

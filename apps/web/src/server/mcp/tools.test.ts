@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { spyBusinessBatch } from "../../../../../tests/fixtures/business-batch";
 import { MemoryService } from "../services/memories";
 import { runDerivedTasks } from "../sync/tasks";
 import { memoryInput, setup } from "./__tests__/app";
@@ -82,7 +83,7 @@ describe("MCP v1 service adapter", () => {
 		const { call, db, sqlite, flush } = await setup();
 		const { id } = (await call("create_memory", memoryInput)).result.structuredContent;
 		await flush();
-		const batch = vi.spyOn(db, "batch");
+		const batch = spyBusinessBatch(db);
 		expect((await call("update_memory", { id, ...args })).result).toMatchObject({
 			isError: true,
 			structuredContent: { error: { code: "validation_failed" } },
@@ -137,7 +138,7 @@ describe("MCP v1 service adapter", () => {
 	});
 	it("executes core tools with v1 data, atomic writes and structured results", async () => {
 		const { call, sqlite, flush, db } = await setup();
-		const batch = vi.spyOn(db, "batch");
+		const batch = spyBusinessBatch(db);
 		const created = (await call("create_memory", memoryInput)).result;
 		expect(created.isError).not.toBe(true);
 		expect(created.structuredContent).toMatchObject({ ...memoryInput, version: 1 });
@@ -244,7 +245,7 @@ describe("MCP v1 service adapter", () => {
 		["list_spaces", { extra: true }],
 	] as const)("validates %s input before writing", async (name, args) => {
 		const { call, flush, db } = await setup();
-		const batch = vi.spyOn(db, "batch");
+		const batch = spyBusinessBatch(db);
 		const result = (await call(name, args)).result;
 		expect(result.isError).toBe(true);
 		expect(result.structuredContent).toMatchObject({ error: { code: "validation_failed" } });

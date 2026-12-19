@@ -26,8 +26,7 @@
 		"apps/web/cloudflare.config.ts",
 		"apps/web/src/**/*.ts",
 		"apps/web/src/**/*.tsx",
-		"vitest.config.ts",
-		"vitest.setup.ts"
+		"tests/unit-setup.ts"
 	],
 	"exclude": ["node_modules", "dist", "coverage", "apps/web/src/client"]
 }

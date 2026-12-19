@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { assertNodeRuntime, MIN_NODE_MAJOR } from "./node-runtime";
 
 describe("node runtime contract", () => {

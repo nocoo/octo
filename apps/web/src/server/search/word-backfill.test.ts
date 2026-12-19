@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { runFtsChannel } from "./fts-channel";
 import { backfillWordIndex } from "./word-backfill";

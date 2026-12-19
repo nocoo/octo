@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { GatewayEmbedder } from "./gateway";
 
 const config = {
@@ -32,7 +32,7 @@ describe("safe gateway failure categories", () => {
 			status,
 			headers: { Location: "https://private.example/private-key" },
 		});
-		const fetcher = vi.fn(async () => response);
+		const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => response);
 		vi.stubGlobal("fetch", fetcher);
 		await expect(new GatewayEmbedder(config).embed(["private-input"])).rejects.toMatchObject({
 			reason: { stage: "redirect", upstream_status: status },

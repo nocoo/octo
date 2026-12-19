@@ -1,5 +1,5 @@
 import { request as httpRequest } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { APP_VERSION, versionLabel } from "../../../lib/version";
 import { GatewayEmbedder } from "./gateway";
 import { type EmbedderStub, startLocalEmbedderStub } from "./local-stub";
@@ -56,14 +56,18 @@ describe("real local embedding gateway", () => {
 		]);
 	});
 
-	it.each([
+	for (const { embedding, stage } of [
 		{ index: 0, embedding: [1], stage: "dims" },
 		{ index: 0, embedding: [0, 0], stage: "parse" },
 		{ index: 0, embedding: [NaN, 0], stage: "parse" },
-	])("rejects malformed real upstream vectors: $embedding", async ({ embedding, stage }) => {
-		const local = await stub({ embedding });
-		await expect(embedder(local.baseUrl).embed(["x"])).rejects.toMatchObject({ reason: { stage } });
-	});
+	]) {
+		it(`rejects malformed real upstream vectors: ${embedding}`, async () => {
+			const local = await stub({ embedding });
+			await expect(embedder(local.baseUrl).embed(["x"])).rejects.toMatchObject({
+				reason: { stage },
+			});
+		});
+	}
 
 	it("rejects a real HTTP response missing an embedding for one input", async () => {
 		const local = await stub({ responseBody: { data: [{ index: 0, embedding: [3, 4] }] } });

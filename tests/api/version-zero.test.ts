@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { base, createMemory, e2eD1, post, seedKey, seedSpace } from "../fixtures/l2-batch";
 import { callTool, type RpcResponse, type ToolResult } from "./mcp-helpers";
 

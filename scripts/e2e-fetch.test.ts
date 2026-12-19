@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { request } from "undici";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { e2eFetch } from "./e2e-fetch";
 
 vi.mock("undici", async (importOriginal) => ({
@@ -73,8 +73,7 @@ describe("L2 HTTP response ownership", () => {
 		expect(options?.signal).toBe(controller.signal);
 		expect(options?.body).toBeInstanceOf(Uint8Array);
 		const requestHeaders = options?.headers as
-			| Record<string, string | string[] | undefined>
-			| undefined;
+			Record<string, string | string[] | undefined> | undefined;
 		expect(requestHeaders?.["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
 	});
 
@@ -85,14 +84,14 @@ describe("L2 HTTP response ownership", () => {
 				controller.close();
 			},
 		});
-		vi.mocked(request).mockImplementation(async (_url, options) => {
+		vi.mocked(request).mockImplementation((async (_url: string, options?: { body?: unknown }) => {
 			expect(options?.body).toBeInstanceOf(Readable);
 			const chunks: Uint8Array[] = [];
 			if (!options?.body) throw new Error("expected a request body");
 			for await (const chunk of options.body as Readable) chunks.push(chunk);
 			expect(Buffer.concat(chunks)).toEqual(Buffer.from([1, 2]));
 			return response(200, "streamed");
-		});
+		}) as unknown as typeof request);
 		expect(
 			await (await e2eFetch("http://127.0.0.1:9/upload", { method: "POST", body })).text(),
 		).toBe("streamed");

@@ -37,11 +37,13 @@ export async function purgeMemory(
 	try {
 		const statements = [
 			db
-				.prepare(`INSERT INTO changes (entity, entity_id, space_id, op, version, actor, at)
+				.prepare(
+					`INSERT INTO changes (entity, entity_id, space_id, op, version, actor, at)
 			VALUES ('memory', CASE WHEN EXISTS (
 				SELECT 1 FROM memories m WHERE id = ? AND version = ? AND space_id = ? AND deleted_at = ? AND updated_at = ?
 				${options.head === undefined ? "" : `AND ${unchangedTrashSql()}`}
-			) THEN ? ELSE NULL END, ?, 'purged', ?, ?, ?)`)
+			) THEN ? ELSE NULL END, ?, 'purged', ?, ?, ?)`,
+				)
 				.bind(
 					id,
 					current.version,

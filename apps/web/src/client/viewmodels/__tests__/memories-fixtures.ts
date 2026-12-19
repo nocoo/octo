@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "bun:test";
 import type { AdminClient } from "../../lib/api";
 import type { Memory } from "../memories";
 

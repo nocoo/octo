@@ -71,9 +71,11 @@ export async function loadPendingVectorHits(
 	let best: VectorQueryHit[] = [];
 	for (;;) {
 		const result = await db
-			.prepare(`${currentVectorSql(filter)}
+			.prepare(
+				`${currentVectorSql(filter)}
 AND (j.visible_generation IS NULL OR j.visible_generation != j.generation)
-AND m.id > ? ORDER BY m.id LIMIT ?`)
+AND m.id > ? ORDER BY m.id LIMIT ?`,
+			)
 			.bind(profileId, queryVector.length, ...filter.binds, cursor, PAGE_SIZE)
 			.all<CurrentVector>();
 		const rows = d1Results(result);

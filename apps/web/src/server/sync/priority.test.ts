@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { encodeFloat32Vector } from "../search/math";
 import { fixture, SETTINGS } from "../settings/__tests__/fixture";
 import { backfillMemories } from "../settings/backfill";
@@ -19,9 +19,11 @@ async function setup(count: number) {
 	);
 	for (const id of ids) {
 		raw
-			.prepare(`INSERT INTO memories
+			.prepare(
+				`INSERT INTO memories
 			(id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
-			VALUES (?,'space',?,'Body','note','client','hash',1,1)`)
+			VALUES (?,'space',?,'Body','note','client','hash',1,1)`,
+			)
 			.run(id, id);
 	}
 	await saveEmbeddingSettings(env, SETTINGS, "admin:local");
@@ -45,10 +47,12 @@ async function setup(count: number) {
 		});
 	const put = (id: string, values: number[]) =>
 		raw
-			.prepare(`INSERT INTO memory_vectors
+			.prepare(
+				`INSERT INTO memory_vectors
 		(memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
 		VALUES (?,'tiny','tiny',3,?,'hash',1)
-		ON CONFLICT(memory_id,profile_id) DO UPDATE SET vector=excluded.vector, indexed_at=NULL`)
+		ON CONFLICT(memory_id,profile_id) DO UPDATE SET vector=excluded.vector, indexed_at=NULL`,
+			)
 			.run(id, encodeFloat32Vector(values));
 	const indexed = (id: string) =>
 		raw.prepare("SELECT indexed_at FROM memory_vectors WHERE memory_id=?").get(id)?.indexed_at;

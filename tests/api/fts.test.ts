@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { supportsTrigram } from "../../apps/web/src/server/search/tokenizer";
 import { assertAsyncTestMarker } from "../../scripts/local-d1";
 import { e2eD1, query } from "../fixtures/l2-batch";

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { revalidateVectorHits } from "./service";
 
 describe("revalidateVectorHits", () => {
@@ -15,7 +15,7 @@ describe("revalidateVectorHits", () => {
 				clauses: ["m.space_id = ?"],
 				binds: ["s1"],
 			}),
-		).toEqual([hits[0], hits[2]]);
+		).toEqual([hits[0] as (typeof hits)[number], hits[2] as (typeof hits)[number]]);
 		expect(prepare).toHaveBeenCalledOnce();
 		expect(prepare.mock.calls[0]?.[0]).toContain("json_each(?)");
 		expect(bind).toHaveBeenCalledWith("s1", '["b","ghost","a"]');

@@ -79,11 +79,7 @@
 
 .ops-audit-table [data-audit-row] {
 	block-size: calc(
-		var(--basalt-line-row) *
-		2 +
-		var(--basalt-space-table-y) *
-		2 +
-		var(--basalt-space-sm)
+		var(--basalt-line-row) * 2 + var(--basalt-space-table-y) * 2 + var(--basalt-space-sm)
 	);
 }
 

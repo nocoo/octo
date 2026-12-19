@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { type AdminClient, ApiError } from "../lib/api";
 import {
 	type LibraryMemory,
@@ -8,7 +8,7 @@ import {
 	setSelection,
 } from "./library";
 
-export const memory = (id = "m1", patch: Partial<LibraryMemory> = {}): LibraryMemory => ({
+const memory = (id = "m1", patch: Partial<LibraryMemory> = {}): LibraryMemory => ({
 	id,
 	title: id,
 	space: "work",

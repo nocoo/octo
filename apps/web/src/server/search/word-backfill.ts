@@ -42,7 +42,8 @@ export async function backfillWordIndex(
 	if (!progress.tags_done || tags === WORD_BACKFILL_LIMIT)
 		return { tags, memories: 0, complete: Boolean(progress.complete) };
 	const { results } = await db
-		.prepare(`
+		.prepare(
+			`
 WITH candidates AS MATERIALIZED (
   SELECT id, length(CAST(title AS BLOB)) + length(CAST(body AS BLOB)) AS bytes
   FROM memories WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT ?
@@ -50,7 +51,8 @@ WITH candidates AS MATERIALIZED (
   SELECT id, SUM(bytes) OVER (ORDER BY id) AS bytes, ROW_NUMBER() OVER (ORDER BY id) AS position FROM candidates
 )
 SELECT m.id, m.title, m.body, m.version, m.updated_at FROM bounded JOIN memories m ON m.id = bounded.id
-WHERE bounded.bytes <= ? OR bounded.position = 1 ORDER BY m.id`)
+WHERE bounded.bytes <= ? OR bounded.position = 1 ORDER BY m.id`,
+		)
 		.bind(progress.memory_cursor, WORD_BACKFILL_LIMIT - tags, WORD_BACKFILL_BYTES)
 		.all<Memory>();
 	const cursor = results.at(-1)?.id ?? progress.memory_cursor;

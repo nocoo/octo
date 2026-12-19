@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { D1BruteForceVectorStore } from "../ports/vector/d1-brute-force";
 import { encodeFloat32Vector } from "../search/math";
 import { authzFrom, MemoryService } from "../services/memories";
@@ -13,9 +13,11 @@ async function setup(count: number) {
 	raw.exec("INSERT INTO spaces (id, slug, name, created_at, updated_at) VALUES ('s','s','s',1,1)");
 	for (let index = 0; index < count; index++)
 		raw
-			.prepare(`INSERT INTO memories
+			.prepare(
+				`INSERT INTO memories
 			(id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
-			VALUES (?,'s','Title','Body','note','client','hash',1,1)`)
+			VALUES (?,'s','Title','Body','note','client','hash',1,1)`,
+			)
 			.run(`memory-${String(index).padStart(2, "0")}`);
 	await saveEmbeddingSettings(env, SETTINGS, "admin:e@local");
 	return { env, raw };
@@ -118,8 +120,10 @@ describe("derived work coordination", () => {
 				["memory-02", "stale"],
 			]) {
 				raw
-					.prepare(`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-				VALUES (?,'tiny','tiny',3,?,?,1)`)
+					.prepare(
+						`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
+				VALUES (?,'tiny','tiny',3,?,?,1)`,
+					)
 					.run(id as string, encodeFloat32Vector([0, 1, 0]), hash as string);
 			}
 			const fetcher = vi.fn(async () =>
@@ -237,8 +241,10 @@ describe("derived work coordination", () => {
 				expect(await holder).toEqual({ synced: 0, failed: upsertFails ? 1 : 0 });
 				expect(fetcher).not.toHaveBeenCalled();
 				const job = raw
-					.prepare(`SELECT generation IS NOT synced_generation AS pending,
-						due_at, attempts, lease_until FROM vector_sync_jobs WHERE memory_id = ?`)
+					.prepare(
+						`SELECT generation IS NOT synced_generation AS pending,
+						due_at, attempts, lease_until FROM vector_sync_jobs WHERE memory_id = ?`,
+					)
 					.get(id);
 				expect(job).toMatchObject({ pending: 1, attempts: 0, lease_until: 0 });
 				expect(job?.due_at).toBeLessThanOrEqual(10_100);
@@ -246,10 +252,12 @@ describe("derived work coordination", () => {
 				expect(fetcher).toHaveBeenCalledTimes(1);
 				expect(
 					raw
-						.prepare(`SELECT memory.version, vector.indexed_at,
+						.prepare(
+							`SELECT memory.version, vector.indexed_at,
 							vector.content_hash = memory.content_hash AS current
 							FROM memories memory JOIN memory_vectors vector ON vector.memory_id = memory.id
-							WHERE memory.id = ?`)
+							WHERE memory.id = ?`,
+						)
 						.get(id),
 				).toEqual({ version: 3, indexed_at: 10_100, current: 1 });
 			} finally {
@@ -306,9 +314,11 @@ describe("derived work coordination", () => {
 	it("does not put ready client vectors into a contended embedding batch", async () => {
 		const { env, raw } = await setup(3);
 		raw
-			.prepare(`INSERT INTO memory_vectors
+			.prepare(
+				`INSERT INTO memory_vectors
 			(memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-			VALUES ('memory-02','tiny','tiny',3,?,'hash',1)`)
+			VALUES ('memory-02','tiny','tiny',3,?,'hash',1)`,
+			)
 			.run(encodeFloat32Vector([0, 1, 0]));
 		const entered = Promise.withResolvers<void>();
 		const release = Promise.withResolvers<void>();
@@ -350,9 +360,11 @@ describe("derived work coordination", () => {
 		const fetcher = vi.fn(async () => {
 			raw.exec("UPDATE memories SET body = 'New body', content_hash = 'new-hash', version = 2");
 			raw
-				.prepare(`INSERT INTO memory_vectors
+				.prepare(
+					`INSERT INTO memory_vectors
 				(memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-				VALUES ('memory-00','tiny','tiny',3,?,'new-hash',2)`)
+				VALUES ('memory-00','tiny','tiny',3,?,'new-hash',2)`,
+				)
 				.run(encodeFloat32Vector([0, 1, 0]));
 			expect(await runDerivedTasks(env, 101, ["memory-00"])).toEqual({ synced: 0, failed: 0 });
 			return new Response(null, { status: 429 });
@@ -398,8 +410,10 @@ describe("derived work coordination", () => {
 		try {
 			expect(
 				raw
-					.prepare(`SELECT count(*) AS count FROM vector_sync_jobs
-				WHERE lease_token IS NOT NULL AND lease_until = ? AND due_at = 100`)
+					.prepare(
+						`SELECT count(*) AS count FROM vector_sync_jobs
+				WHERE lease_token IS NOT NULL AND lease_until = ? AND due_at = 100`,
+					)
 					.get(100 + SYNC_LEASE_MS)?.count,
 			).toBe(4);
 			expect(await runDerivedTasks(env, 101)).toEqual({ synced: 1, failed: 46 });
@@ -451,9 +465,11 @@ describe("derived work coordination", () => {
 	it("preserves and syncs current client vectors without a gateway call", async () => {
 		const { env, raw } = await setup(1);
 		raw
-			.prepare(`INSERT INTO memory_vectors
+			.prepare(
+				`INSERT INTO memory_vectors
 			(memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-			VALUES ('memory-00','tiny','tiny',3,?,'hash',1)`)
+			VALUES ('memory-00','tiny','tiny',3,?,'hash',1)`,
+			)
 			.run(encodeFloat32Vector([0, 1, 0]));
 		const gateway = vi.fn();
 		vi.stubGlobal("fetch", gateway);

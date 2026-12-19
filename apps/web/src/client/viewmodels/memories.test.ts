@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ApiError } from "../lib/api";
 import { client, memory } from "./__tests__/memories-fixtures";
 import {
@@ -227,7 +227,7 @@ describe("MemoryModel", () => {
 			.mockResolvedValue({ url: "/files/signed", expires_at: "2026-10-17T00:00:00Z" });
 		await model.load();
 		expect(model.state.urls).toEqual({ a1: "/files/signed", a2: "/files/signed" });
-		expect(model.state.versions).toEqual([{ version: 1 }]);
+		expect(model.state.versions as unknown[]).toEqual([{ version: 1 }]);
 		await expect(model.attachmentUrl("a1")).resolves.toBe("/files/signed");
 		expect(api.request).toHaveBeenCalledTimes(4);
 		now.mockReturnValue(Date.parse("2026-10-17T00:00:00Z"));

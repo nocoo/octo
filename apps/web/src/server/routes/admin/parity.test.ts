@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../../tests/fixtures/sqlite-d1";
 import { adminWriteOriginMiddleware } from "../../auth/origin";
 import type { AppVars, Env } from "../../env";
@@ -7,7 +7,7 @@ import { toErrorResponse } from "../../lib/errors";
 import { accessMiddleware } from "../../middleware/access";
 import { createAdminParityRoutes } from "./parity";
 
-export function parityFixture() {
+function parityFixture() {
 	const { db, sqlite } = sqliteD1();
 	const app = new Hono<{ Bindings: Env; Variables: AppVars }>();
 	app.onError((error) => toErrorResponse(error, "parity-test"));

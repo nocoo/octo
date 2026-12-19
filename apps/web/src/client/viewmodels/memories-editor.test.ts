@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ApiError } from "../lib/api";
 import { client, memory } from "./__tests__/memories-fixtures";
 import { EditorModel, mergeDrafts, mergeText, toDraft } from "./memories-editor";

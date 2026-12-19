@@ -24,7 +24,7 @@ export function resetTree(cwd: string): void {
 }
 
 function ensureHookLauncher(cwd: string): void {
-	const hook = join(cwd, ".husky/pre-commit");
+	const hook = join(cwd, ".githooks/pre-commit");
 	if (existsSync(hook)) {
 		chmodSync(hook, 0o755);
 	}
@@ -38,7 +38,7 @@ export async function createProbeRepo(sourceRepo: string): Promise<{ root: strin
 	});
 	git(repo, ["config", "user.email", "l1-probe@octo.test"]);
 	git(repo, ["config", "user.name", "l1-probe"]);
-	git(repo, ["config", "core.hooksPath", ".husky"]);
+	git(repo, ["config", "core.hooksPath", ".githooks"]);
 	linkSnapshotDeps(sourceRepo, repo);
 	ensureHookLauncher(repo);
 	return { root, repo };

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { queryFixture } from "../../audit/__tests__/queries";
 import type { DashboardPayload } from "../../dashboard/query";
 import { resolveRange } from "../../dashboard/query";

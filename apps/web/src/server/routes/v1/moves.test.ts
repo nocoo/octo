@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { mintApiKey } from "../../auth/api-key";
 import type { Env } from "../../env";
 import { createApp } from "../../index";

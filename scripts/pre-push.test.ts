@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 describe("pre-push checks", () => {
 	it.each(["none", "gate:no-remote", "test:e2e:api", "gate:security"])(
@@ -19,7 +19,7 @@ describe("pre-push checks", () => {
 				await chmod(bun, 0o755);
 				let status = 0;
 				try {
-					execFileSync("sh", [".husky/pre-push"], {
+					execFileSync("sh", [".githooks/pre-push"], {
 						input: "refs/heads/l2-miniflare abc refs/heads/l2-miniflare def\n",
 						env: {
 							...process.env,
@@ -54,7 +54,7 @@ describe("pre-push checks", () => {
 				'#!/bin/sh\nprintf "%s %s\\n" "$2" "$GITLEAKS_LOG_OPTS" >> "$CALL_LOG"\nexit 0\n',
 			);
 			await chmod(bun, 0o755);
-			execFileSync("sh", [".husky/pre-push"], {
+			execFileSync("sh", [".githooks/pre-push"], {
 				input: `refs/heads/cursor/l1 abc123 refs/heads/cursor/l1 ${"0".repeat(40)}\n`,
 				env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALL_LOG: log },
 			});

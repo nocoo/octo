@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { formatBytes, formatNumber, formatPercent, formatTimestamp, localBucket } from "./format";
 
 describe("record formatting", () => {
@@ -41,7 +41,8 @@ describe("record formatting", () => {
 				expect(formatTimestamp("2026-09-30T05:42:19Z")).toBe(expected);
 			}
 		} finally {
-			process.env.TZ = original;
+			if (original === undefined) delete process.env.TZ;
+			else process.env.TZ = original;
 		}
 	});
 	it("derives local month, day and hour buckets from the same instant", () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { migrationSqlForNode } from "./sqlite-test";
 
 it("adds tag positions without removing existing associations or version snapshots", () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import {
 	disposeE2eD1,
 	e2eD1,
@@ -153,7 +153,7 @@ describe("L2 async fixture call sites", () => {
 			'banner\n[{"results":[{"n":1,"id":"memory-id","title":"stored","deleted_at":null}]}]',
 		);
 		expect(await effectCount(state.exec, "key")).toBe(1);
-		expect(await stored(state.exec, "id")).toEqual({
+		expect((await stored(state.exec, "id")) as unknown).toEqual({
 			n: 1,
 			id: "memory-id",
 			title: "stored",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { parseOps } from "../auth/authorize";
 import { insertSpace, insertTinyProfile, openTestD1 } from "../repo/__tests__/sqlite-d1";
 import { MemoryRepo, type MemoryWrite } from "../repo/memories";
@@ -115,7 +115,7 @@ describe("authorized memory version binding", () => {
 				details: { current_version: 2 },
 			});
 			expect(movedState).toBeDefined();
-			expect(await state(db)).toEqual(movedState);
+			expect(await state(db)).toEqual(movedState ?? []);
 			expect(await repo.get("m")).toMatchObject({ space_id: "b", version: 2, title: "original" });
 		});
 	}

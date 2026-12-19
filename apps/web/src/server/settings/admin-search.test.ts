@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { GatewayEmbedder } from "../ports/embedder/gateway";
 import { searchMemories } from "../search/service";
 import { fixture, SETTINGS } from "./__tests__/fixture";

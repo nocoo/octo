@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { AttachmentRepo } from "./repo";
 
 describe("AttachmentRepo d1 edge cases", () => {

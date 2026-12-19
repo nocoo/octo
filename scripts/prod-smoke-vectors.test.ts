@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { main, runVectorSmoke, runVectorSmokeBatch } from "./prod-smoke-vectors";
 
 const KEY = "secret-never-print-this";

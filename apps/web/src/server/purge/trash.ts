@@ -84,8 +84,10 @@ export async function trashSnapshot(
 		return cursor;
 	}
 	const where = selection(filters);
-	const row = await env.DB.prepare(`SELECT COALESCE(MAX(seq), 0) AS head,
-		(SELECT COUNT(*) ${where.sql}) AS total FROM changes`)
+	const row = await env.DB.prepare(
+		`SELECT COALESCE(MAX(seq), 0) AS head,
+		(SELECT COUNT(*) ${where.sql}) AS total FROM changes`,
+	)
 		.bind(...where.values)
 		.first<{ head: number; total: number }>();
 	if (!row) throw new ApiError("unavailable", "trash snapshot unavailable");
@@ -113,15 +115,16 @@ export async function listTrash(env: Env, query: Record<string, string[]>) {
 	const filters = readQuery(querySchema, query);
 	const cursor = await trashSnapshot(env, filters, "trash-list", filters.cursor);
 	const where = selection(filters, cursor.head, cursor.after);
-	const { results } =
-		await env.DB.prepare(`SELECT m.id, m.space_id, s.slug AS space_slug, m.title, m.type, m.importance,
+	const { results } = await env.DB.prepare(
+		`SELECT m.id, m.space_id, s.slug AS space_slug, m.title, m.type, m.importance,
 		m.source_key_id, m.updated_by_key_id, m.event_time, m.version, m.content_hash,
 		m.created_at, m.updated_at, m.deleted_at, m.deleted_by,
 		(SELECT json_group_array(name) FROM (SELECT t.name FROM memory_tags mt JOIN tags t ON t.id=mt.tag_id
 		WHERE mt.memory_id=m.id ORDER BY mt.position, mt.tag_id)) AS tags_json
-		${where.sql} ORDER BY m.id DESC LIMIT ?`)
-			.bind(...where.values, filters.limit + 1)
-			.all<Omit<MemoryRecord, "body"> & { tags_json: string }>();
+		${where.sql} ORDER BY m.id DESC LIMIT ?`,
+	)
+		.bind(...where.values, filters.limit + 1)
+		.all<Omit<MemoryRecord, "body"> & { tags_json: string }>();
 	const rows = results.slice(0, filters.limit);
 	const last = rows.at(-1);
 	return {

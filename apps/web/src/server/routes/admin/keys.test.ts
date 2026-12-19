@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { deleteKey, loadKey, revokeKey, rotateKey, updateKey } from "../../admin/keys";
 import { auditMiddleware } from "../../audit/middleware";
 import { lookupApiKey } from "../../auth/api-key";

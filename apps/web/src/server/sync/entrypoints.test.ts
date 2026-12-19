@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { runScheduledTasks } from "../http/cron";
 import { memoryInput, setup } from "../mcp/__tests__/app";
 import { D1BruteForceVectorStore } from "../ports/vector/d1-brute-force";
@@ -65,10 +65,12 @@ describe("derived synchronization entrypoints", () => {
 			const memoryId = String(created.structuredContent.id);
 			sqlite.exec("UPDATE embedding_profiles SET dims = 2");
 			sqlite
-				.prepare(`INSERT INTO memory_vectors
+				.prepare(
+					`INSERT INTO memory_vectors
 			(memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
 			SELECT id, 'te3-small-1536', 'text-embedding-3-small', 2, ?, content_hash, updated_at
-			FROM memories WHERE id = ?`)
+			FROM memories WHERE id = ?`,
+				)
 				.run(encodeFloat32Vector([1, 0]), memoryId);
 			const upsert = vi.spyOn(D1BruteForceVectorStore.prototype, "upsert");
 			upsert.mockImplementationOnce(async () => {

@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { rollupUsage } from "../audit/usage";
 import { memoryInput, setup } from "./__tests__/app";
 
 describe("MCP audit and usage semantics", () => {
 	it("counts business errors and only committed tool writes", async () => {
 		const { call, rpc, sqlite, db, key, flush } = await setup();
-		await rpc("tools/list");
+		await (await rpc("tools/list")).text();
 		await call("get_memory", { id: "missing" });
 		await flush();
 		expect(

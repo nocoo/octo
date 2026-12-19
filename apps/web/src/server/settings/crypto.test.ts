@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { MASTER_KEY, SECRET } from "./__tests__/fixture";
 import { decryptApiKey, encryptApiKey } from "./crypto";
 

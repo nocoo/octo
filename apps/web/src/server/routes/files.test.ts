@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { signAttachmentUrl } from "../attachments/url-sign";
 import type { AppVars, Env } from "../env";
 import { toErrorResponse } from "../lib/errors";

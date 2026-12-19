@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import {
 	bddPaths,
 	main,
@@ -129,8 +129,8 @@ describe("L3 runner", () => {
 			deps.root,
 		);
 		expect(dispose).toHaveBeenCalledOnce();
-		const stub = await vi.mocked(deps.startJwks as NonNullable<RunBddOptions["startJwks"]>).mock
-			.results[0]?.value;
+		const stub = (await vi.mocked(deps.startJwks as NonNullable<RunBddOptions["startJwks"]>).mock
+			.results[0]?.value) as { close: ReturnType<typeof vi.fn> } | undefined;
 		expect(stub?.close).toHaveBeenCalledOnce();
 		expect(JSON.parse(await readFile(join(paths.artifacts, "run.json"), "utf8"))).toMatchObject({
 			base: "http://127.0.0.1:27059",

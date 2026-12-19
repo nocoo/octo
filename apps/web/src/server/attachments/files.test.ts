@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ApiError } from "../lib/errors";
 import { streamSignedFile } from "./files";
 import { signAttachmentUrl } from "./url-sign";

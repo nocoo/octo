@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { spyBusinessBatch } from "../../../../../tests/fixtures/business-batch";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { MAX_ATTACHMENT_BYTES } from "../attachments/content-type";
@@ -139,7 +139,7 @@ describe("M5 writes at the M6 transaction boundary", () => {
 			expect(f.rows("SELECT * FROM attachments")).toHaveLength(1);
 			expect(f.rows("SELECT * FROM changes WHERE entity = 'attachment'")).toHaveLength(1);
 			const row = f.rows("SELECT r2_key FROM attachments")[0];
-			expect([...f.blobs.keys()]).toEqual([row?.r2_key]);
+			expect([...f.blobs.keys()]).toEqual([String(row?.r2_key)]);
 			expect(f.del.mock.calls.length).toBe(f.put.mock.calls.length - 1);
 		} finally {
 			f.sqlite.close();

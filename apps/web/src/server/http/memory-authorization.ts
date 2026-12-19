@@ -59,13 +59,11 @@ export async function authorizeMemoryRequest(
 				throw new ApiError("unprocessable", "own space name is taken");
 		}
 		if (space) authz.denyUnless("write", { spaceId: space.id });
-		else if (
-			!(
-				principal.autoOwnSpace &&
-				payload.space === principal.id.toLowerCase() &&
-				principal.ops.has("w")
-			)
-		) {
+		else if (!(
+			principal.autoOwnSpace &&
+			payload.space === principal.id.toLowerCase() &&
+			principal.ops.has("w")
+		)) {
 			throw new ApiError(principal.ops.has("w") ? "not_found" : "forbidden", "not allowed");
 		}
 		if (!outcome || outcome.status >= 400) return;

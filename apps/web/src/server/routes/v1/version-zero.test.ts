@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { setup } from "../../mcp/__tests__/app";
 import { insertTinyProfile } from "../../repo/__tests__/sqlite-d1";
 import { createAdminParityRoutes } from "../admin/parity";

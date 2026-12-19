@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { insertSpace, openTestD1 } from "./__tests__/sqlite-d1";
 import { ChangeRepo } from "./changes";
 import { MemoryRepo } from "./memories";

@@ -1,6 +1,6 @@
 import { TAG_COLORS, tagColorFor } from "@nocoo/basalt/components/tag-badge";
 import { accentForeground } from "@nocoo/basalt/providers/accent";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { logoAccent } from "./brand";
 
 describe("logo accent and stable label palette", () => {
@@ -14,7 +14,9 @@ describe("logo accent and stable label palette", () => {
 		const labels = ["知识管理", "设计", "研究", "全部空间", "只读", "", "Octo 🐙"];
 		const colors = new Map(labels.map((label) => [label, tagColorFor(label)]));
 		for (const label of [...labels].reverse()) {
-			expect(tagColorFor(label)).toBe(colors.get(label));
+			expect(tagColorFor(label)).toBe(
+				colors.get(label) as typeof colors extends Map<string, infer V> ? V : never,
+			);
 			expect(TAG_COLORS[tagColorFor(label)].className).toContain("basalt-tag-");
 		}
 	});

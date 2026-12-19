@@ -16,7 +16,9 @@ function replayResponse(
 		try {
 			const parsed = errorCodeSchema.safeParse(JSON.parse(outcome.body)?.error?.code);
 			if (parsed.success) context.set("responseErrorCode", parsed.data);
-		} catch {}
+		} catch {
+			// ignore malformed stored error bodies during replay
+		}
 	}
 	return new Response(outcome.body, {
 		status: outcome.status,

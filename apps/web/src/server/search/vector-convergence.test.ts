@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import type { Env } from "../env";
 import type { VectorQueryHit } from "../ports/vector/types";
@@ -16,14 +16,18 @@ function fixture() {
 	sqlite.exec("UPDATE embedding_profiles SET dims = 2");
 	function memory(id: string, vector = [1, 0], space = "space:kb") {
 		sqlite
-			.prepare(`INSERT INTO memories
+			.prepare(
+				`INSERT INTO memories
 			(id, space_id, title, body, type, source_key_id, content_hash, created_at, updated_at)
-			VALUES (?, ?, 'vector memory', 'body', 'note', 'key', ?, 1, 1)`)
+			VALUES (?, ?, 'vector memory', 'body', 'note', 'key', ?, 1, 1)`,
+			)
 			.run(id, space, `hash:${id}`);
 		sqlite
-			.prepare(`INSERT INTO memory_vectors
+			.prepare(
+				`INSERT INTO memory_vectors
 			(memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
-			SELECT ?, id, model, 2, ?, ?, 1 FROM embedding_profiles WHERE active = 1`)
+			SELECT ?, id, model, 2, ?, ?, 1 FROM embedding_profiles WHERE active = 1`,
+			)
 			.run(id, encodeFloat32Vector(vector), `hash:${id}`);
 	}
 	function hit(id: string, score = 1): VectorQueryHit {

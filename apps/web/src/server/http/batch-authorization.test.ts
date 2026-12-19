@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import type { AppVars, Env } from "../env";
 import { toErrorResponse } from "../lib/errors";

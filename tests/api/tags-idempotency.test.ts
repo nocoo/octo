@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { base, e2eD1, query, seedKey, sqlText } from "../fixtures/l2-batch";
 
 const json = { "content-type": "application/json" };
@@ -104,7 +104,7 @@ describe("tag mutation idempotency", () => {
 		const replay = await post();
 		expect(replay.status).toBe(200);
 		expect(replay.headers.get("Idempotent-Replayed")).toBe("true");
-		expect(await replay.text()).toBe(bodies[0]);
+		expect(await replay.text()).toBe(bodies[0] ?? "");
 		for (const [scope, ops] of [
 			["all", "r"],
 			["spaces", "u"],
@@ -125,7 +125,7 @@ describe("tag mutation idempotency", () => {
 		const restoredReplay = await post();
 		expect(restoredReplay.status).toBe(200);
 		expect(restoredReplay.headers.get("Idempotent-Replayed")).toBe("true");
-		expect(await restoredReplay.text()).toBe(bodies[0]);
+		expect(await restoredReplay.text()).toBe(bodies[0] ?? "");
 		const mismatch = await post({ ...body, extra: true });
 		expect(mismatch.status).toBe(409);
 		expect(await mismatch.json()).toMatchObject({ error: { code: "idempotency_conflict" } });

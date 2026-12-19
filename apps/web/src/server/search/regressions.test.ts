@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { migrationSqlForNode } from "../../../../../scripts/sqlite-test";
 import { batchGetMemories } from "./batch-get";
 import { runFtsChannel } from "./fts-channel";
@@ -50,8 +50,10 @@ function fixture(
 
 function addMemory(sqlite: DatabaseSync, id: string, body: string, updated: number) {
 	sqlite
-		.prepare(`INSERT INTO memories (id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
-		VALUES (?,'s1','cloudflare',?,'note','k','hash',1,?)`)
+		.prepare(
+			`INSERT INTO memories (id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
+		VALUES (?,'s1','cloudflare',?,'note','k','hash',1,?)`,
+		)
 		.run(id, body, updated);
 	sqlite.prepare("INSERT INTO memories_fts(title,body,tags) VALUES ('cloudflare',?,'')").run(body);
 	sqlite.prepare("INSERT INTO memories_fts_map VALUES (?,last_insert_rowid())").run(id);

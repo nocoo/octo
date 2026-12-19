@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { Env } from "../env";
 import { ACCESS_AUD, ACCESS_TEAM_DOMAIN } from "../lib/access-config";
 import { ApiError } from "../lib/errors";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import type { Env } from "../env";
 import { D1BruteForceVectorStore } from "../ports/vector/d1-brute-force";
@@ -17,12 +17,16 @@ describe("runScheduledTasks", () => {
 		for (let index = 0; index < 5; index++) {
 			const memoryId = `job-${index}`;
 			sqlite
-				.prepare(`INSERT INTO memories (id, space_id, title, body, type, source_key_id, content_hash, created_at, updated_at)
-				VALUES (?, 'space:kb', '', '', 'note', 'source', 'hash', 1, 1)`)
+				.prepare(
+					`INSERT INTO memories (id, space_id, title, body, type, source_key_id, content_hash, created_at, updated_at)
+				VALUES (?, 'space:kb', '', '', 'note', 'source', 'hash', 1, 1)`,
+				)
 				.run(memoryId);
 			sqlite
-				.prepare(`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
-				VALUES (?, 'te3-small-1536', 'text-embedding-3-small', 2, ?, 'hash', 1)`)
+				.prepare(
+					`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
+				VALUES (?, 'te3-small-1536', 'text-embedding-3-small', 2, ?, 'hash', 1)`,
+				)
 				.run(memoryId, encodeFloat32Vector([1, 0]));
 		}
 		sqlite.exec("INSERT INTO vector_sync_jobs (memory_id) VALUES ('z-deleted')");

@@ -13,6 +13,7 @@ Docs: [README](README.md) · [Design](docs/README.md) · [Data](docs/02-data-mod
   - D1 migrations (UUID required): `cf d1 migrations apply ea0b54d7-4853-4a5b-9128-405d8aaf97da --dir migrations`.
 - Local demo data: `bun run seed:demo` (84 active memories + 6 trash; [local-demo-seed.md](docs/local-demo-seed.md)).
 - E2E: `bun run test:e2e:api` (L3 direct Miniflare `:17059`), `bun run test:e2e:bdd` (L4 Chromium `:27059`; CI sets `OCTO_SKIP_BUILD=1` with `B1` `apps/web/.cloudflare/output`).
+- Quality & hooks: `bun run format`, `bun run format:write`, `bun run lint` (`bun lint --no-script --max-warnings=0`), `bun run typecheck` (`cf:typegen` + 3 `bun check --no-script` configs), `bun run check`; config lives in `bunfig.toml`. Zero-dep `.githooks/pre-commit` (`bun fmt --staged`, `bun lint --staged`, index snapshot `scripts/pre-commit.ts`, `gitleaks git --staged`) and `.githooks/pre-push` (`git config core.hooksPath .githooks`).
 - Structural gates live in `gate:*` scripts (`no-remote`, `cf-vars`, `client-fetch`, `client-design`, `production`, etc.).
 
 ## Invariants
@@ -37,8 +38,9 @@ Docs: [README](README.md) · [Design](docs/README.md) · [Data](docs/02-data-mod
 
 Follows `system1-quality` with strict TDD ([quality-slots.yml](.github/workflows/quality-slots.yml); `quality / Z1: Gate` required on `main`).
 
-- `L2 Runtime`: `N/A` (Miniflare covered by sharded `L3` `test:e2e:api` with `node:sqlite`, `isolate: false`); `P1 Package` runs `cf deploy --prebuilt --dry-run` on `B1`.
-- `L1` >=80% on `apps/web/src/**` and `scripts/**`, excluding tests, `client/routes/**`, `client/components/**`, `client/main.tsx`, `client/app.tsx`.
+- `L2 Runtime`: `N/A` (Miniflare covered by sharded `L3` `test:e2e:api` via `bun test --timeout 120000` with `search-ranking.test.ts` first and `node:sqlite`); `P1 Package` runs `cf deploy --prebuilt --dry-run` on `B1`.
+- `L1`: `bun test --preload ./tests/unit-setup.ts apps/web/src scripts` gated by `base-ci` `bun-test` aggregate LCOV (`>=90%` lines and functions; Bun LCOV lacks `BRF/BRH` branch totals). Excludes tests, `**/__tests__/**`, `client/routes/**`, `client/components/**`, `client/main.tsx`, `client/app.tsx`, and pure type-only files (`apps/web/src/lib/schema/embedding.ts`, `apps/web/src/server/ports/blob.ts`, `apps/web/src/server/ports/embedder/types.ts`).
+- `bun lint` gaps vs removed `biome.json`: no CSS/HTML lint rules, no `performance/noDelete`, and no `security.noSecrets` (`gitleaks` in G1 + pre-commit covers secrets).
 - Pre-push checks pushed ref ranges with `gate:no-remote`, then runs `L3` (`test:e2e:api`) and `G1/G2` (`gate:security`) in parallel.
 
 ## Resources & Isolation

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { GatewayEmbedder } from "./gateway";
 
 const config = { baseUrl: "http://127.0.0.1:9/", apiKey: "k", model: "m", dims: 2 };

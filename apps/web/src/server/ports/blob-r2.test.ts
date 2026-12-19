@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { createR2BlobStore, r2ObjectToBlobObject } from "./blob-r2";
 
 function minimalR2Body(): R2ObjectBody {

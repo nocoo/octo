@@ -360,13 +360,15 @@ async function crossIcuFixtureEvidence(db: D1Database, runtime: Runtime) {
 			.first("n"),
 	);
 	const coarseTop = await db
-		.prepare(`
+		.prepare(
+			`
 SELECT m.id, bm25(memories_words_fts, 5.0, 1.0, 2.0) AS score
 FROM memories_words_fts
 JOIN memories_fts_map map ON map.fts_rowid = memories_words_fts.rowid
 JOIN memories m ON m.id = map.memory_id
 WHERE memories_words_fts MATCH ? AND m.deleted_at IS NULL AND m.space_id = ?
-ORDER BY score, m.id LIMIT ?`)
+ORDER BY score, m.id LIMIT ?`,
+		)
 		.bind(unigramMatch, spaceId, candidateK)
 		.all<{ id: string; score: number }>();
 	const newer = Number(

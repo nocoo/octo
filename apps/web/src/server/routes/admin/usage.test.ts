@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { queryFixture } from "../../audit/__tests__/queries";
 import { adminUsageRoutes } from "./usage";
 
@@ -15,7 +15,8 @@ function fixture() {
 	fixtureData.sqlite.exec(`INSERT INTO api_keys
 		(id,name,secret_hash,role,ops,scope,created_at,updated_at)
 		VALUES ('AAAAAAAAAAAA','Notebook agent','test-hash','admin','r','all',0,0)`);
-	fixtureData.sqlite.exec(`INSERT INTO usage_daily (day,key_id,calls,errors,writes,bytes_in,bytes_out) VALUES
+	fixtureData.sqlite
+		.exec(`INSERT INTO usage_daily (day,key_id,calls,errors,writes,bytes_in,bytes_out) VALUES
 	('2026-10-16','AAAAAAAAAAAA',1,0,0,2,3),
 	('2026-10-17','AAAAAAAAAAAA',4,1,1,5,6),
 	('2026-10-17','BBBBBBBBBBBB',7,0,0,8,9),

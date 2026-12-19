@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ApiError } from "../lib/errors";
 import { asD1, FakeD1 } from "./__tests__/fake-d1";
 import { commitTagWrite } from "./__tests__/tag-write";

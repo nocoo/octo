@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
+import { spyBusinessBatch } from "../../../../../tests/fixtures/business-batch";
 import { mintApiKey } from "../auth/api-key";
 import { runDerivedTasks } from "../sync/tasks";
 import { memoryInput, setup } from "./__tests__/app";
@@ -77,7 +78,7 @@ describe("MCP space management and moves", () => {
 	] as const)("rejects invalid %s input before any mutation: %j", async (name, input) => {
 		const { call, sqlite, db, key, flush } = await setup();
 		sqlite.prepare("UPDATE api_keys SET role = 'admin' WHERE id = ?").run(key.row.id);
-		const batch = vi.spyOn(db, "batch");
+		const batch = spyBusinessBatch(db);
 		expect((await call(name, input)).result).toMatchObject({
 			isError: true,
 			structuredContent: { error: { code: "validation_failed" } },
@@ -172,7 +173,7 @@ describe("MCP space management and moves", () => {
 		const created = (await call("create_memory", memoryInput)).result.structuredContent;
 		await flush();
 		vi.mocked(runDerivedTasks).mockClear();
-		const batch = vi.spyOn(db, "batch");
+		const batch = spyBusinessBatch(db);
 		const moved = (await call("move_memory", { id: created.id, space: "dest" })).result;
 		expect(moved.isError).not.toBe(true);
 		expect(moved.structuredContent).toMatchObject({

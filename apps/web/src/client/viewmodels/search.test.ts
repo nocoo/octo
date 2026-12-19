@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { client } from "./__tests__/memories-fixtures";
 import { SearchModel, scoreBars, searchFromUrl, searchOptionErrors, snippetParts } from "./search";
 

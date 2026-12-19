@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { TagRepo } from "../tags";
 import { migratedSqlite } from "./sqlite-d1";
 import { commitTagWrite } from "./tag-write";

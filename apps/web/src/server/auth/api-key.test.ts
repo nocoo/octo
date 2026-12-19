@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
 	type ApiKeyRow,
 	encodeBase32,
@@ -206,7 +206,7 @@ describe("mintApiKey", () => {
 		expect(stored?.own_entries_only).toBe(1);
 		expect(stored?.auto_own_space).toBe(1);
 		expect(stored?.expires_at).toBe(9);
-		expect(await lookupApiKey(db, pepper, minted.plaintext, 8)).toEqual(stored);
+		expect(await lookupApiKey(db, pepper, minted.plaintext, 8)).toEqual(stored ?? null);
 		const defaults = await mintApiKey(db, pepper, mintBase, 100);
 		expect(rows.get(defaults.row.id)?.space_ids_json).toBe("[]");
 		expect(rows.get(defaults.row.id)?.own_entries_only).toBe(0);

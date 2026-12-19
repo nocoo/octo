@@ -266,11 +266,13 @@ export class MemoryService {
 		if (include.has("vector_status")) {
 			const stored = await this.memories.vectorStatus(row.id, row.content_hash);
 			const { results } = await this.db
-				.prepare(`SELECT profile.id AS profile, COALESCE(counter.calls, 0) AS embedding_calls
+				.prepare(
+					`SELECT profile.id AS profile, COALESCE(counter.calls, 0) AS embedding_calls
 				FROM embedding_profiles profile LEFT JOIN memory_embedding_calls counter ON counter.profile_id = profile.id AND counter.memory_id = ?
 				WHERE profile.active = 1 OR counter.memory_id IS NOT NULL OR EXISTS
 				(SELECT 1 FROM memory_vectors vector WHERE vector.memory_id = ? AND vector.profile_id = profile.id)
-				ORDER BY profile.id`)
+				ORDER BY profile.id`,
+				)
 				.bind(row.id, row.id)
 				.all<{ profile: string; embedding_calls: number }>();
 			const statuses = new Map(

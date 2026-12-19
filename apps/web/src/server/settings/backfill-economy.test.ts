@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { decodeFloat32Vector } from "../search/math";
 import { fixture, SETTINGS } from "./__tests__/fixture";
 import { backfillMemories, backfillMemory } from "./backfill";

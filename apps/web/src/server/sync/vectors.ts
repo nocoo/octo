@@ -57,12 +57,14 @@ async function invalidate(
 	await db.batch([
 		db.prepare("UPDATE memory_vectors SET indexed_at = NULL WHERE memory_id = ?").bind(memoryId),
 		db
-			.prepare(`UPDATE vector_sync_jobs SET
+			.prepare(
+				`UPDATE vector_sync_jobs SET
 			generation = generation + CASE WHEN lease_token IS NULL OR lease_token = ? THEN 1 ELSE 0 END,
 			lease_dirty = CASE WHEN lease_token IS NOT NULL AND lease_token != ? THEN 1 ELSE 0 END,
 			due_at = CASE WHEN lease_token = ? OR (last_error IS NULL AND dead_at IS NULL) THEN ? ELSE due_at END,
 			lease_until = CASE WHEN lease_token = ? THEN 0 ELSE lease_until END,
-			lease_token = CASE WHEN lease_token = ? THEN NULL ELSE lease_token END WHERE memory_id = ?`)
+			lease_token = CASE WHEN lease_token = ? THEN NULL ELSE lease_token END WHERE memory_id = ?`,
+			)
 			.bind(token, token, token, now, token, token, memoryId),
 	]);
 }
@@ -95,11 +97,13 @@ export async function synchronizeVectors(
 		});
 	const target =
 		options.memoryIds === undefined ? null : JSON.stringify([...new Set(options.memoryIds)]);
-	const jobs = await env.DB.prepare(`SELECT memory_id FROM vector_sync_jobs
+	const jobs = await env.DB.prepare(
+		`SELECT memory_id FROM vector_sync_jobs
 		WHERE dead_at IS NULL AND due_at <= ? AND lease_until <= ?
 		AND generation IS NOT synced_generation
 		AND (? IS NULL OR memory_id IN (SELECT value FROM json_each(?)))
-		ORDER BY due_at, memory_id LIMIT ?`)
+		ORDER BY due_at, memory_id LIMIT ?`,
+	)
 		.bind(now, now, target, target, limit)
 		.all<Job>();
 	const fail = async (job: Claim, stage: string, error: unknown, retry: Job[]) => {
@@ -117,10 +121,12 @@ export async function synchronizeVectors(
 			...entry,
 		});
 		const failed = rateLimited
-			? await env.DB.prepare(`UPDATE vector_sync_jobs SET last_error = ?, due_at = ?,
+			? await env.DB.prepare(
+					`UPDATE vector_sync_jobs SET last_error = ?, due_at = ?,
 				lease_token = NULL, lease_until = 0, lease_dirty = 0
 				WHERE memory_id = ? AND generation = ? AND lease_token = ? AND dead_at IS NULL
-				RETURNING attempts, dead_at`)
+				RETURNING attempts, dead_at`,
+				)
 					.bind(
 						details.error_message,
 						failedAt + 60_000 + Math.floor(Math.random() * 60_000),
@@ -129,12 +135,14 @@ export async function synchronizeVectors(
 						job.token,
 					)
 					.first<{ attempts: number; dead_at: number | null }>()
-			: await env.DB.prepare(`UPDATE vector_sync_jobs SET attempts = attempts + 1,
+			: await env.DB.prepare(
+					`UPDATE vector_sync_jobs SET attempts = attempts + 1,
 			last_error = ?, due_at = ? + min(1 << (attempts + 1), 24) * ?,
 			dead_at = CASE WHEN attempts + 1 >= ? THEN ? ELSE NULL END,
 			lease_token = NULL, lease_until = 0, lease_dirty = 0
 			WHERE memory_id = ? AND generation = ? AND lease_token = ? AND dead_at IS NULL
-			RETURNING attempts, dead_at`)
+			RETURNING attempts, dead_at`,
+				)
 					.bind(
 						details.error_message,
 						failedAt,
@@ -151,9 +159,11 @@ export async function synchronizeVectors(
 			retry.push(job);
 			return;
 		}
-		await env.DB.prepare(`UPDATE memory_vectors SET indexed_at = NULL WHERE memory_id = ?
+		await env.DB.prepare(
+			`UPDATE memory_vectors SET indexed_at = NULL WHERE memory_id = ?
 			AND EXISTS (SELECT 1 FROM vector_sync_jobs WHERE memory_id = ? AND generation = ? AND attempts = ?
-			AND synced_generation IS NOT generation)`)
+			AND synced_generation IS NOT generation)`,
+		)
 			.bind(job.memory_id, job.memory_id, job.generation, failed.attempts)
 			.run();
 		if (failed.dead_at !== null)
@@ -162,11 +172,13 @@ export async function synchronizeVectors(
 	const acknowledge = async (job: Claim, retry: Job[]) => {
 		const completedAt = timestamp();
 		const results = await env.DB.batch([
-			env.DB.prepare(`UPDATE memory_vectors SET indexed_at = ? WHERE memory_id = ? AND profile_id = ?
+			env.DB.prepare(
+				`UPDATE memory_vectors SET indexed_at = ? WHERE memory_id = ? AND profile_id = ?
 				AND EXISTS (SELECT 1 FROM vector_sync_jobs WHERE memory_id = ? AND generation = ? AND lease_token = ? AND lease_dirty = 0)
 				AND EXISTS (SELECT 1 FROM memories WHERE id = ? AND deleted_at IS NULL AND content_hash = memory_vectors.content_hash)
 				AND (SELECT COUNT(*) FROM embedding_profiles WHERE active = 1) = 1
-				AND EXISTS (SELECT 1 FROM embedding_profiles WHERE id = memory_vectors.profile_id AND active = 1 AND model = memory_vectors.embedding_model AND dims = memory_vectors.dim)`).bind(
+				AND EXISTS (SELECT 1 FROM embedding_profiles WHERE id = memory_vectors.profile_id AND active = 1 AND model = memory_vectors.embedding_model AND dims = memory_vectors.dim)`,
+			).bind(
 				completedAt,
 				job.memory_id,
 				profileId,
@@ -175,7 +187,8 @@ export async function synchronizeVectors(
 				job.token,
 				job.memory_id,
 			),
-			env.DB.prepare(`UPDATE vector_sync_jobs SET synced_generation = generation, lease_token = NULL,
+			env.DB.prepare(
+				`UPDATE vector_sync_jobs SET synced_generation = generation, lease_token = NULL,
 				lease_until = 0, due_at = 0, attempts = 0, last_error = NULL, dead_at = NULL
 				WHERE memory_id = ? AND generation = ? AND lease_token = ? AND lease_dirty = 0
 				AND (SELECT COUNT(*) FROM embedding_profiles WHERE active = 1) = 1
@@ -187,7 +200,8 @@ export async function synchronizeVectors(
 					WHERE memory.id = vector_sync_jobs.memory_id AND memory.deleted_at IS NULL
 					AND (vector.memory_id IS NULL OR vector.content_hash != memory.content_hash
 					OR vector.embedding_model != profile.model OR vector.dim != profile.dims)
-				)`).bind(job.memory_id, job.generation, job.token, profileId, profileId),
+				)`,
+			).bind(job.memory_id, job.generation, job.token, profileId, profileId),
 		]);
 		if (results[1]?.meta.changes === 1) {
 			totals.synced++;
@@ -199,22 +213,23 @@ export async function synchronizeVectors(
 	const claimJob = async (job: Job): Promise<Claim | null> => {
 		const token = crypto.randomUUID();
 		const claimedAt = timestamp();
-		const claim =
-			await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_token = ?, lease_until = ?, due_at = ?, lease_dirty = 0
+		const claim = await env.DB.prepare(
+			`UPDATE vector_sync_jobs SET lease_token = ?, lease_until = ?, due_at = ?, lease_dirty = 0
 			WHERE memory_id = ? AND dead_at IS NULL AND lease_until <= ? AND due_at <= ?
 			AND generation IS NOT synced_generation
 			AND (SELECT COUNT(*) FROM embedding_profiles WHERE active = 1) = 1
-			AND EXISTS (SELECT 1 FROM embedding_profiles WHERE id = ? AND active = 1) RETURNING generation`)
-				.bind(
-					token,
-					claimedAt + SYNC_LEASE_MS,
-					claimedAt,
-					job.memory_id,
-					claimedAt,
-					claimedAt,
-					profileId,
-				)
-				.first<{ generation: number }>();
+			AND EXISTS (SELECT 1 FROM embedding_profiles WHERE id = ? AND active = 1) RETURNING generation`,
+		)
+			.bind(
+				token,
+				claimedAt + SYNC_LEASE_MS,
+				claimedAt,
+				job.memory_id,
+				claimedAt,
+				claimedAt,
+				profileId,
+			)
+			.first<{ generation: number }>();
 		return claim ? { ...job, token, generation: claim.generation } : null;
 	};
 	const syncAttempt = async (
@@ -232,22 +247,25 @@ export async function synchronizeVectors(
 			await options.beforeSync?.(job.memory_id);
 			stage = "read";
 			const refreshedAt = timestamp();
-			const current = await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_until = ?, due_at = ?
-				WHERE memory_id = ? AND lease_token = ? RETURNING generation`)
+			const current = await env.DB.prepare(
+				`UPDATE vector_sync_jobs SET lease_until = ?, due_at = ?
+				WHERE memory_id = ? AND lease_token = ? RETURNING generation`,
+			)
 				.bind(refreshedAt + SYNC_LEASE_MS, refreshedAt, job.memory_id, token)
 				.first<{ generation: number }>();
 			if (!current) return;
 			claimed.generation = current.generation;
-			const source =
-				await env.DB.prepare(`SELECT m.id, s.slug AS space, m.type, m.source_key_id AS source,
+			const source = await env.DB.prepare(
+				`SELECT m.id, s.slug AS space, m.type, m.source_key_id AS source,
 				m.importance, m.created_at AS created, m.updated_at AS updated, m.event_time AS event,
 				mv.dim, mv.vector, mv.content_hash FROM memories m JOIN spaces s ON s.id = m.space_id
 				JOIN memory_vectors mv ON mv.memory_id = m.id
 				JOIN embedding_profiles profile ON profile.id = mv.profile_id
 				WHERE m.id = ? AND m.deleted_at IS NULL AND mv.profile_id = ?
-				AND mv.content_hash = m.content_hash AND mv.embedding_model = profile.model AND mv.dim = profile.dims`)
-					.bind(job.memory_id, profileId)
-					.first<SourceVector>();
+				AND mv.content_hash = m.content_hash AND mv.embedding_model = profile.model AND mv.dim = profile.dims`,
+			)
+				.bind(job.memory_id, profileId)
+				.first<SourceVector>();
 			if (source) {
 				upserts.push({
 					...claimed,
@@ -269,8 +287,10 @@ export async function synchronizeVectors(
 				});
 			} else {
 				if (options.deferMissingVectors && (await embeddingIds([job])).has(job.memory_id)) {
-					await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_token = NULL,
-						lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ?`)
+					await env.DB.prepare(
+						`UPDATE vector_sync_jobs SET lease_token = NULL,
+						lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ?`,
+					)
 						.bind(timestamp(), job.memory_id, token)
 						.run();
 					return;
@@ -283,12 +303,14 @@ export async function synchronizeVectors(
 		}
 	};
 	const embeddingIds = async (candidates: Job[]) => {
-		const needs = await env.DB.prepare(`SELECT memory.id FROM memories memory
+		const needs = await env.DB.prepare(
+			`SELECT memory.id FROM memories memory
 			LEFT JOIN memory_vectors vector ON vector.memory_id = memory.id AND vector.profile_id = ?
 			JOIN embedding_profiles profile ON profile.id = ?
 			WHERE memory.id IN (SELECT value FROM json_each(?)) AND memory.deleted_at IS NULL
 			AND (vector.memory_id IS NULL OR vector.content_hash != memory.content_hash
-			OR vector.embedding_model != profile.model OR vector.dim != profile.dims)`)
+			OR vector.embedding_model != profile.model OR vector.dim != profile.dims)`,
+		)
 			.bind(profileId, profileId, JSON.stringify(candidates.map((job) => job.memory_id)))
 			.all<{ id: string }>();
 		return new Set(needs.results.map((memory) => memory.id));
@@ -305,22 +327,25 @@ export async function synchronizeVectors(
 				const ownedClaims: Mutation[] = [];
 				await concurrent(ready, concurrency, async (job) => {
 					const refreshedAt = timestamp();
-					const owned =
-						await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_until = ?, due_at = ?
-						WHERE memory_id = ? AND generation = ? AND lease_token = ? RETURNING memory_id`)
-							.bind(
-								refreshedAt + SYNC_LEASE_MS,
-								refreshedAt,
-								job.memory_id,
-								job.generation,
-								job.token,
-							)
-							.first();
+					const owned = await env.DB.prepare(
+						`UPDATE vector_sync_jobs SET lease_until = ?, due_at = ?
+						WHERE memory_id = ? AND generation = ? AND lease_token = ? RETURNING memory_id`,
+					)
+						.bind(
+							refreshedAt + SYNC_LEASE_MS,
+							refreshedAt,
+							job.memory_id,
+							job.generation,
+							job.token,
+						)
+						.first();
 					if (owned) {
 						ownedClaims.push(job);
 					} else {
-						const released = await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_token = NULL,
-							lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ? RETURNING memory_id`)
+						const released = await env.DB.prepare(
+							`UPDATE vector_sync_jobs SET lease_token = NULL,
+							lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ? RETURNING memory_id`,
+						)
 							.bind(refreshedAt, job.memory_id, job.token)
 							.first();
 						if (released) retry.push(job);
@@ -402,8 +427,10 @@ export async function synchronizeVectors(
 					await flushReady();
 					if (retry.length > 0) {
 						await concurrent(embeddingClaims, concurrency, async (claim) => {
-							const released = await env.DB.prepare(`UPDATE vector_sync_jobs SET lease_token = NULL,
-								lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ? RETURNING memory_id`)
+							const released = await env.DB.prepare(
+								`UPDATE vector_sync_jobs SET lease_token = NULL,
+								lease_until = 0, due_at = ? WHERE memory_id = ? AND lease_token = ? RETURNING memory_id`,
+							)
 								.bind(timestamp(), claim.memory_id, claim.token)
 								.first();
 							if (released) retry.push(claim);
@@ -431,8 +458,8 @@ export async function synchronizeVectors(
 		}
 	}
 	if (store.query) {
-		const candidates =
-			await env.DB.prepare(`SELECT job.memory_id, job.generation, mv.content_hash, mv.vector, mv.dim
+		const candidates = await env.DB.prepare(
+			`SELECT job.memory_id, job.generation, mv.content_hash, mv.vector, mv.dim
 			FROM vector_sync_jobs job JOIN memory_vectors mv ON mv.memory_id = job.memory_id
 			JOIN memories memory ON memory.id = job.memory_id
 			JOIN embedding_profiles profile ON profile.id = mv.profile_id
@@ -441,15 +468,16 @@ export async function synchronizeVectors(
 			AND mv.profile_id = ? AND mv.indexed_at IS NOT NULL AND mv.content_hash = memory.content_hash
 			AND profile.active = 1 AND mv.embedding_model = profile.model AND mv.dim = profile.dims
 			AND memory.deleted_at IS NULL AND (? IS NULL OR job.memory_id IN (SELECT value FROM json_each(?)))
-			ORDER BY mv.indexed_at, job.memory_id LIMIT ?`)
-				.bind(profileId, target, target, limit)
-				.all<{
-					memory_id: string;
-					generation: number;
-					content_hash: string;
-					vector: ArrayBuffer;
-					dim: number;
-				}>();
+			ORDER BY mv.indexed_at, job.memory_id LIMIT ?`,
+		)
+			.bind(profileId, target, target, limit)
+			.all<{
+				memory_id: string;
+				generation: number;
+				content_hash: string;
+				vector: ArrayBuffer;
+				dim: number;
+			}>();
 		await concurrent(candidates.results, concurrency, async (candidate) => {
 			try {
 				if (!(store instanceof D1BruteForceVectorStore)) {
@@ -468,8 +496,10 @@ export async function synchronizeVectors(
 					)
 						return;
 				}
-				await env.DB.prepare(`UPDATE vector_sync_jobs SET visible_generation = ?
-					WHERE memory_id = ? AND generation = ? AND synced_generation = ? AND lease_token IS NULL`)
+				await env.DB.prepare(
+					`UPDATE vector_sync_jobs SET visible_generation = ?
+					WHERE memory_id = ? AND generation = ? AND synced_generation = ? AND lease_token IS NULL`,
+				)
 					.bind(
 						candidate.generation,
 						candidate.memory_id,

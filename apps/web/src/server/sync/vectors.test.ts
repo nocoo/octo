@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import type { Env } from "../env";
 import { CloudflareVectorStore } from "../ports/vector/cloudflare";
@@ -17,10 +17,15 @@ function fixture() {
 	sqlite.exec(`INSERT INTO memories (id,space_id,title,body,type,importance,source_key_id,version,content_hash,created_at,updated_at)
 		VALUES ('memory','space:kb','title','body','note',0.5,'source',1,'hash',10,20)`);
 	sqlite
-		.prepare(`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-		VALUES ('memory','te3-small-1536','text-embedding-3-small',2,?,'hash',20)`)
+		.prepare(
+			`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
+		VALUES ('memory','te3-small-1536','text-embedding-3-small',2,?,'hash',20)`,
+		)
 		.run(encodeFloat32Vector([1, 0]));
-	const store = { upsert: vi.fn(async () => {}), delete: vi.fn(async () => {}) };
+	const store = {
+		upsert: vi.fn(async (_vectors: unknown[]) => {}),
+		delete: vi.fn(async (_ids: string[]) => {}),
+	};
 	const env = { DB: db, RESOURCE_ENV: "test" } as Env;
 	const indexed = () => sqlite.prepare("SELECT indexed_at FROM memory_vectors").get()?.indexed_at;
 	return { db, sqlite, store, env, indexed };
@@ -30,12 +35,16 @@ function addVectors(sqlite: ReturnType<typeof fixture>["sqlite"], count: number)
 	for (let index = 1; index < count; index++) {
 		const id = `memory-${String(index).padStart(3, "0")}`;
 		sqlite
-			.prepare(`INSERT INTO memories (id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
-			SELECT ?,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at FROM memories WHERE id = 'memory'`)
+			.prepare(
+				`INSERT INTO memories (id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
+			SELECT ?,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at FROM memories WHERE id = 'memory'`,
+			)
 			.run(id);
 		sqlite
-			.prepare(`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-			SELECT ?,profile_id,embedding_model,dim,vector,content_hash,updated_at FROM memory_vectors WHERE memory_id = 'memory'`)
+			.prepare(
+				`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
+			SELECT ?,profile_id,embedding_model,dim,vector,content_hash,updated_at FROM memory_vectors WHERE memory_id = 'memory'`,
+			)
 			.run(id);
 	}
 }
@@ -363,8 +372,10 @@ describe("durable vector synchronization", () => {
 				.get()?.pending,
 		).toBe(1);
 		sqlite
-			.prepare(`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
-			VALUES ('memory','next','next',2,?,'hash',101)`)
+			.prepare(
+				`INSERT INTO memory_vectors (memory_id,profile_id,embedding_model,dim,vector,content_hash,updated_at)
+			VALUES ('memory','next','next',2,?,'hash',101)`,
+			)
 			.run(encodeFloat32Vector([0, 1]));
 		expect(await synchronizeVectors(env, { store, now: 101 })).toEqual({ synced: 1, failed: 0 });
 		expect(

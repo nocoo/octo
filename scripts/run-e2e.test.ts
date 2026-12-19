@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 
 const { runE2eApi } = vi.hoisted(() => ({
 	runE2eApi: vi.fn(async () => 0),

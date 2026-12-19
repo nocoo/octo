@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { type ApiPrincipal, parseOps } from "../auth/authorize";
 import { insertSpace, openTestD1 } from "../repo/__tests__/sqlite-d1";
 import { MemoryRepo } from "../repo/memories";
@@ -71,14 +71,14 @@ describe("memory permission and rollback regressions", () => {
 				vi.spyOn(statement, "bind").mockImplementation((...args) => {
 					const bound = bind(...args);
 					const all = bound.all.bind(bound);
-					vi.spyOn(bound, "all").mockImplementationOnce(async () => {
+					vi.spyOn(bound, "all").mockImplementationOnce((async () => {
 						const rows = await all();
 						if (!renamed) {
 							renamed = true;
 							await db.batch((await tags.rename("old", "renamed", admin.actor)).statements);
 						}
 						return rows;
-					});
+					}) as typeof bound.all);
 					return bound;
 				});
 			}

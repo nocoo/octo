@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../../tests/fixtures/sqlite-d1";
 import { adminWriteOriginMiddleware } from "../../auth/origin";
 import type { AppVars, Env } from "../../env";

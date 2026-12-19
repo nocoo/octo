@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { generateApiKeyMaterial, hashSecret } from "../auth/api-key";
 import type { Env } from "../env";
@@ -9,10 +9,13 @@ async function fixture() {
 	const material = generateApiKeyMaterial();
 	const hash = await hashSecret("pepper", material.secret);
 	f.sqlite
-		.prepare(`INSERT INTO api_keys (id,name,secret_hash,role,ops,scope,space_ids_json,created_at,updated_at)
-VALUES (?,'search-reader',?,'project','r','spaces','["read-space"]',1,1)`)
+		.prepare(
+			`INSERT INTO api_keys (id,name,secret_hash,role,ops,scope,space_ids_json,created_at,updated_at)
+VALUES (?,'search-reader',?,'project','r','spaces','["read-space"]',1,1)`,
+		)
 		.run(material.keyid, hash);
-	f.sqlite.exec(`INSERT INTO spaces (id,slug,name,created_at,updated_at) VALUES ('read-space','read-space','Read',1,1);
+	f.sqlite
+		.exec(`INSERT INTO spaces (id,slug,name,created_at,updated_at) VALUES ('read-space','read-space','Read',1,1);
 INSERT INTO memories (id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at)
 VALUES ('read-one','read-space','First','aa','note','k','hash',1,1), ('read-two','read-space','Second','bb','note','k','hash',1,1);
 INSERT INTO memories_fts_map VALUES ('read-one',1),('read-two',2);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ApiError } from "../lib/errors";
 import { searchMemories } from "./service";
 
@@ -63,12 +63,12 @@ describe("searchMemories vector validation", () => {
 		[3, 4],
 		[3e300, 4e300],
 		[3e-300, 4e-300],
-	])("normalizes a query before calling its store: %j", async (...values) => {
+	])("normalizes a query before calling its store: %j", async (a, b) => {
 		const query = vi.fn(async () => []);
 		await searchMemories(
 			{ keyId: "k", visibleSpaceIds: ["s1"] },
 			{
-				vector: { profile: "te3-small-1536", values },
+				vector: { profile: "te3-small-1536", values: [a, b] },
 				mode: "vector",
 			},
 			{ db: dbWithProfile(2), vectorStore: { query } },

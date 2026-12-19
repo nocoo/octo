@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { ApiKeyRow } from "../../auth/api-key";
 import { mintApiKey } from "../../auth/api-key";
 import type { Env } from "../../env";
@@ -155,7 +155,7 @@ describe("v1 search routes", () => {
 		expect(await response.json()).toEqual({ items: [], missing: ids });
 	});
 
-	it.each([
+	for (const body of [
 		null,
 		1,
 		{},
@@ -164,26 +164,28 @@ describe("v1 search routes", () => {
 		{ ids: "invalid" },
 		{ ids: [1] },
 		{ ids: ["id"], extra: true },
-	])("keeps ordinary batch schema errors at 400: %j", async (body) => {
-		const { db } = keyDb();
-		const { plaintext } = await mintApiKey(db, "pepper", {
-			name: "bot",
-			role: "admin",
-			ops: "r",
-			scope: "all",
+	]) {
+		it(`keeps ordinary batch schema errors at 400: ${JSON.stringify(body)}`, async () => {
+			const { db } = keyDb();
+			const { plaintext } = await mintApiKey(db, "pepper", {
+				name: "bot",
+				role: "admin",
+				ops: "r",
+				scope: "all",
+			});
+			const response = await createApp().request(
+				"/api/v1/memories:batchGet",
+				{
+					method: "POST",
+					headers: { Authorization: `Bearer ${plaintext}`, "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				},
+				envFor(db),
+			);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toMatchObject({ error: { code: "validation_failed" } });
 		});
-		const response = await createApp().request(
-			"/api/v1/memories:batchGet",
-			{
-				method: "POST",
-				headers: { Authorization: `Bearer ${plaintext}`, "Content-Type": "application/json" },
-				body: JSON.stringify(body),
-			},
-			envFor(db),
-		);
-		expect(response.status).toBe(400);
-		expect(await response.json()).toMatchObject({ error: { code: "validation_failed" } });
-	});
+	}
 
 	it("checks authentication and read permission before oversized batch input", async () => {
 		const { db } = keyDb();

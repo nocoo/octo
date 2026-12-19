@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { Store } from "./store";
 
 class Counter extends Store<{ count: number }> {

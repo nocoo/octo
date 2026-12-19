@@ -17,7 +17,7 @@ export function reportEmbeddingFailure(
 	fallback: EmbeddingFailureReason["stage"] = "config",
 ): EmbeddingFailureReason {
 	const reason = error instanceof EmbeddingFailure ? error.reason : { stage: fallback };
-	let host: string | null = null;
+	let host: string | null;
 	try {
 		host = baseUrl === null ? null : new URL(baseUrl).host;
 	} catch {

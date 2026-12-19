@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import type { Env } from "../env";
 import { authzFrom, MemoryService } from "../services/memories";
@@ -31,16 +31,20 @@ async function fixture(trashed = true) {
 	const memoryId = String(id);
 	if (trashed) await service.remove(authz, memoryId);
 	sqlite
-		.prepare(`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
-		VALUES (?, 'te3-small-1536', 'text-embedding-3-small', 1536, x'00000000', 'hash', 1)`)
+		.prepare(
+			`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
+		VALUES (?, 'te3-small-1536', 'text-embedding-3-small', 1536, x'00000000', 'hash', 1)`,
+		)
 		.run(memoryId);
 	for (const [attachment, deleted] of [
 		["a1", null],
 		["a2", 1],
 	] as const)
 		sqlite
-			.prepare(`INSERT INTO attachments (id, memory_id, r2_key, filename, content_type, size_bytes, sha256, created_by, created_at, deleted_at)
-			VALUES (?, ?, ?, 'image.png', 'image/png', 4, 'hash', 'admin:owner@local', 1, ?)`)
+			.prepare(
+				`INSERT INTO attachments (id, memory_id, r2_key, filename, content_type, size_bytes, sha256, created_by, created_at, deleted_at)
+			VALUES (?, ?, ?, 'image.png', 'image/png', 4, 'hash', 'admin:owner@local', 1, ?)`,
+			)
 			.run(attachment, memoryId, `files/${attachment}`, deleted);
 	sqlite.exec(`INSERT INTO audit_log (id, at, actor, method, route, status, request_id, duration_ms)
 		VALUES ('audit-kept', 1, 'admin:owner@local', 'DELETE', '/api/admin/trash/:id', 200, 'request', 1)`);

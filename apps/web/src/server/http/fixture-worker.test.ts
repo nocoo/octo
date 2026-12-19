@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import fixtureWorker from "../../../../../tests/fixtures/worker";
 import { generateApiKeyMaterial, hashSecret } from "../auth/api-key";

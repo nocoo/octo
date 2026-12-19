@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { APP_VERSION } from "../../apps/web/src/lib/version";
 import { generateApiKeyMaterial, hashSecret } from "../../apps/web/src/server/auth/api-key";
 import { encodeFloat32Vector, l2Normalize } from "../../apps/web/src/server/search/math";

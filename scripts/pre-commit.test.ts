@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { exportIndex, L1_SCRIPTS, linkSnapshotDeps, main, runL1, runPreCommit } from "./pre-commit";
 
 // The hook exports GIT_DIR/GIT_INDEX_FILE; fixture git calls must not touch the real repository.
@@ -26,8 +26,9 @@ async function fixtureRepo(): Promise<string> {
 describe("index snapshot", () => {
 	it("lists the L1 scripts the hook must run", () => {
 		expect(L1_SCRIPTS).toEqual([
-			"typecheck",
+			"format",
 			"lint",
+			"typecheck",
 			"gate:test-skip",
 			"gate:no-remote",
 			"gate:cf-vars",

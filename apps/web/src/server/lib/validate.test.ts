@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { memoryCreateSchema } from "../../lib/schema/memory";
 import { ApiError } from "./errors";
 import { parseStrict, readJson, readJsonLimited } from "./validate";

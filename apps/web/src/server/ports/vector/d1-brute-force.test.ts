@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { sqliteD1 } from "../../../../../../tests/fixtures/sqlite-d1";
 import { encodeFloat32Vector, l2Normalize } from "../../search/math";
 import { D1BruteForceVectorStore } from "./d1-brute-force";
@@ -24,14 +24,18 @@ describe("D1BruteForceVectorStore", () => {
 		sqlite.exec("UPDATE embedding_profiles SET model = 'model', dims = 2");
 		for (const id of ["current", "stale", "model", "dimension"]) {
 			sqlite
-				.prepare(`INSERT INTO memories
+				.prepare(
+					`INSERT INTO memories
 				(id, space_id, title, body, type, source_key_id, content_hash, created_at, updated_at)
-				VALUES (?, 'space:kb', 't', 'b', 'note', 'key', 'hash', 1, 1)`)
+				VALUES (?, 'space:kb', 't', 'b', 'note', 'key', 'hash', 1, 1)`,
+				)
 				.run(id);
 			sqlite
-				.prepare(`INSERT INTO memory_vectors
+				.prepare(
+					`INSERT INTO memory_vectors
 				(memory_id, profile_id, embedding_model, dim, vector, content_hash, updated_at)
-				VALUES (?, 'te3-small-1536', 'model', 2, ?, 'hash', 1)`)
+				VALUES (?, 'te3-small-1536', 'model', 2, ?, 'hash', 1)`,
+				)
 				.run(id, encodeFloat32Vector([1, 0]));
 		}
 		sqlite.exec(`UPDATE memory_vectors SET content_hash = 'old' WHERE memory_id = 'stale';

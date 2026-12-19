@@ -22,13 +22,15 @@ export async function runFtsChannel(
 	for (const operator of terms.length > 1 ? (["AND", "OR"] as const) : (["AND"] as const)) {
 		for (const table of tables) {
 			const rows = await db
-				.prepare(`
+				.prepare(
+					`
 SELECT m.id, bm25(${table}, 5.0, 1.0, 2.0) AS score
 FROM ${table}
 JOIN memories_fts_map map ON map.fts_rowid = ${table}.rowid
 JOIN memories m ON m.id = map.memory_id
 WHERE ${table} MATCH ? AND ${base.clauses.join(" AND ")}
-ORDER BY score, m.id LIMIT ?`)
+ORDER BY score, m.id LIMIT ?`,
+				)
 				.bind(buildFtsMatchQuery(terms, operator), ...base.binds, candidateK)
 				.all<{ id: string; score: number }>();
 			const hits = d1Results(rows).map((row) => ({ id: row.id, bm25: row.score }));
@@ -57,14 +59,16 @@ WHERE mt.memory_id = m.id AND instr(t.name, term.value) > 0)))`,
 			binds.push(buildFtsMatchQuery(otherTerms, "OR"));
 		}
 		const rows = await db
-			.prepare(`
+			.prepare(
+				`
 SELECT m.id, bm25(memories_words_fts, 5.0, 1.0, 2.0) AS score
 FROM memories_words_fts
 JOIN memories_fts_map map ON map.fts_rowid = memories_words_fts.rowid
 JOIN memories m ON m.id = map.memory_id
 WHERE memories_words_fts MATCH ? AND ${base.clauses.join(" AND ")}
 AND (${checks.join(` ${operator} `)})
-ORDER BY score, m.id LIMIT ?`)
+ORDER BY score, m.id LIMIT ?`,
+			)
 			.bind(match, ...base.binds, ...binds, candidateK)
 			.all<{ id: string; score: number }>();
 		const hits = d1Results(rows).map((row) => ({ id: row.id, bm25: row.score }));

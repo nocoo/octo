@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 describe("trash audit migration after deployed word search", () => {
 	it("keeps migration numbers unique and appends trash audit as 0009", () => {

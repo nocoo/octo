@@ -59,13 +59,15 @@ export async function backfillMemories(env: Env, memoryIds: string[]): Promise<n
 			let entry = cache.get(key);
 			if (!entry) {
 				const now = Date.now();
-				const acquired = await env.DB.prepare(`INSERT INTO embedding_cache
+				const acquired = await env.DB.prepare(
+					`INSERT INTO embedding_cache
 					(cache_key, embedding_model, dim, vector, lease_token, lease_until, updated_at)
 					VALUES (?, ?, ?, NULL, ?, ?, ?)
 					ON CONFLICT(cache_key) DO UPDATE SET lease_token = excluded.lease_token,
 					lease_until = excluded.lease_until, updated_at = excluded.updated_at
 					WHERE embedding_cache.vector IS NULL AND embedding_cache.lease_until <= ?
-					RETURNING cache_key`)
+					RETURNING cache_key`,
+				)
 					.bind(key, profile.model, profile.dims, token, now + CACHE_LEASE_MS, now, now)
 					.first();
 				if (acquired) {
@@ -94,20 +96,20 @@ export async function backfillMemories(env: Env, memoryIds: string[]): Promise<n
 					memories
 						.filter((memory) => keys.has(memory.cache.key))
 						.map((memory) =>
-							env.DB.prepare(`INSERT INTO memory_embedding_calls (memory_id, profile_id, calls)
+							env.DB.prepare(
+								`INSERT INTO memory_embedding_calls (memory_id, profile_id, calls)
 							SELECT ?, ?, 1 WHERE EXISTS (SELECT 1 FROM memories WHERE id = ?)
-							ON CONFLICT(memory_id, profile_id) DO UPDATE SET calls = calls + 1`).bind(
-								memory.id,
-								profile.id,
-								memory.id,
-							),
+							ON CONFLICT(memory_id, profile_id) DO UPDATE SET calls = calls + 1`,
+							).bind(memory.id, profile.id, memory.id),
 						),
 				);
 				const vectors = await new GatewayEmbedder(config).embed(batch.map((entry) => entry.text));
 				for (const [index, entry] of batch.entries()) {
 					entry.vector = vectorBlobFromValues(vectors[index] as number[], profile.dims);
-					const stored = await env.DB.prepare(`UPDATE embedding_cache SET vector = ?,
-						lease_token = NULL, lease_until = 0, updated_at = ? WHERE cache_key = ? AND lease_token = ?`)
+					const stored = await env.DB.prepare(
+						`UPDATE embedding_cache SET vector = ?,
+						lease_token = NULL, lease_until = 0, updated_at = ? WHERE cache_key = ? AND lease_token = ?`,
+					)
 						.bind(entry.vector, Date.now(), entry.key, token)
 						.run();
 					if (stored.meta.changes === 0)
@@ -119,14 +121,16 @@ export async function backfillMemories(env: Env, memoryIds: string[]): Promise<n
 		if (memories.length === 0) return 0;
 		const results = await env.DB.batch(
 			memories.map((memory) =>
-				env.DB.prepare(`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, indexed_at, updated_at)
+				env.DB.prepare(
+					`INSERT INTO memory_vectors (memory_id, profile_id, embedding_model, dim, vector, content_hash, indexed_at, updated_at)
 			SELECT memory.id, ?, ?, ?, ?, memory.content_hash, NULL, ? FROM memories memory
 			WHERE memory.id = ? AND memory.content_hash = ? AND memory.version = ? AND memory.deleted_at IS NULL
 			AND (SELECT COUNT(*) FROM embedding_profiles WHERE active = 1) = 1
 			AND EXISTS (SELECT 1 FROM embedding_profiles WHERE id = ? AND model = ? AND dims = ? AND active = 1)
 			AND ${SETTINGS_SNAPSHOT_SQL} = ?
 			ON CONFLICT(memory_id, profile_id) DO UPDATE SET embedding_model = excluded.embedding_model, dim = excluded.dim, vector = excluded.vector, content_hash = excluded.content_hash, indexed_at = NULL, updated_at = excluded.updated_at
-			WHERE memory_vectors.content_hash <> excluded.content_hash OR memory_vectors.embedding_model <> excluded.embedding_model OR memory_vectors.dim <> excluded.dim`).bind(
+			WHERE memory_vectors.content_hash <> excluded.content_hash OR memory_vectors.embedding_model <> excluded.embedding_model OR memory_vectors.dim <> excluded.dim`,
+				).bind(
 					profile.id,
 					profile.model,
 					profile.dims,

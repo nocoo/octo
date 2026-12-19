@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { fixture, MASTER_KEY, SECRET, SETTINGS } from "./__tests__/fixture";
 import { searchAdminMemories } from "./admin-search";
 import { backfillMemory } from "./backfill";

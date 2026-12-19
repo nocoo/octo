@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { parseOps } from "../auth/authorize";
 import { ApiError } from "../lib/errors";
 import {

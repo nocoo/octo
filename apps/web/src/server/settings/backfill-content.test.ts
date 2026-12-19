@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { contentHash, MemoryRepo, type MemoryWrite } from "../repo/memories";
 import { decodeFloat32Vector } from "../search/math";
 import { fixture, SETTINGS } from "./__tests__/fixture";

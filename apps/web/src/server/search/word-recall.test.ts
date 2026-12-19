@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { SEARCH_QUESTIONS as fixtures } from "../../../../../tests/fixtures/search-questions";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { MemoryRepo, type MemoryWrite } from "../repo/memories";
@@ -9,7 +9,7 @@ afterEach(() => {
 	for (const database of databases.splice(0)) database.close();
 });
 
-export function recallWrite(id: string, body: string, now = 1): MemoryWrite {
+function recallWrite(id: string, body: string, now = 1): MemoryWrite {
 	return {
 		id,
 		body,

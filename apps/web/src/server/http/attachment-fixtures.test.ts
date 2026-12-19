@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 
 const state = vi.hoisted(() => ({
@@ -72,7 +72,8 @@ describe("attachment suite fixture lifecycle", () => {
 
 	it("keeps per-case isolation and cleans failed bodies plus replay records", async () => {
 		const { keyId } = await fixtures.setupAttachmentFixtures();
-		f.sqlite.exec(`INSERT INTO attachments VALUES ('m5-fixture-att', 'meme2e000001', 'att/fixture', 'a.png', 'image/png', 1, 'h', 'key:fixture', 1, NULL);
+		f.sqlite
+			.exec(`INSERT INTO attachments VALUES ('m5-fixture-att', 'meme2e000001', 'att/fixture', 'a.png', 'image/png', 1, 'h', 'key:fixture', 1, NULL);
 		INSERT INTO changes(entity, entity_id, space_id, op, actor, at) VALUES ('attachment', 'm5-fixture-att', 'spacee2e01', 'created', 'key:fixture', 1);
 		INSERT INTO idempotency_records VALUES ('${keyId}', 'm5-fixture', 'hash', 201, '1', 1);
 		INSERT INTO idempotency_response_chunks VALUES ('${keyId}', 'm5-fixture', 0, '{}');

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { spyBusinessBatch } from "../../../../../tests/fixtures/business-batch";
 import type { MemoryPatch } from "../../lib/schema/memory";
 import { rollupUsage } from "../audit/usage";

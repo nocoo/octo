@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { sqliteD1 } from "../../../../../../tests/fixtures/sqlite-d1";
 import { auditMiddleware } from "../../audit/middleware";
 import { adminWriteOriginMiddleware } from "../../auth/origin";
@@ -38,9 +38,11 @@ function fixture() {
 	} as unknown as Env;
 	function seed(id: string, title = "selected", space = "space:kb", trashed = true) {
 		sqlite
-			.prepare(`INSERT INTO memories
+			.prepare(
+				`INSERT INTO memories
 			(id,space_id,title,body,type,source_key_id,content_hash,created_at,updated_at,deleted_at)
-			VALUES (?, ?, ?, 'body', 'note', 'source', 'hash', 1, 1, ?)`)
+			VALUES (?, ?, ?, 'body', 'note', 'source', 'hash', 1, 1, ?)`,
+			)
 			.run(id, space, title, trashed ? 2 : null);
 		sqlite
 			.prepare(
@@ -358,7 +360,7 @@ describe("admin trash batch and snapshot paging", () => {
 			remaining: 0,
 			next_cursor: null,
 		});
-		expect((await f.request("/trash:empty", {})).data).toEqual({
+		expect((await f.request("/trash:empty", {})).data as unknown).toEqual({
 			results: [],
 			purged: 0,
 			remaining: 0,

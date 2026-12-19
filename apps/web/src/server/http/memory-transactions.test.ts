@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { spyBusinessBatch } from "../../../../../tests/fixtures/business-batch";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { mintApiKey } from "../auth/api-key";

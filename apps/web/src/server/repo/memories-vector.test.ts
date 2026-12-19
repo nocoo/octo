@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ApiError } from "../lib/errors";
 import { insertTinyProfile, openTestD1 } from "./__tests__/sqlite-d1";
 import { normalizeVector, resolveVectorWrite, vectorBlob } from "./memories-vector";

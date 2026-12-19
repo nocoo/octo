@@ -6,7 +6,9 @@ import "./components/layout/table-page.css";
 let stored: string | null = null;
 try {
 	stored = localStorage.getItem("theme");
-} catch {}
+} catch {
+	// localStorage may be unavailable in restricted contexts
+}
 const dark =
 	stored === "dark" || (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 document.documentElement.classList.toggle("dark", dark);

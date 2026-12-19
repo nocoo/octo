@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { assertVectorValues, loadEmbeddingProfile, vectorBlobFromValues } from "./vector-write";
 
 describe("vector write helpers", () => {

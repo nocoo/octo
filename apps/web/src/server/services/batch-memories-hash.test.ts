@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { contentHash } from "../repo/memories";
 import { TagRepo } from "../repo/tags";
 import { fixture } from "../settings/__tests__/fixture";

@@ -200,7 +200,9 @@ async function commit(context: McpContext, skipEmbedding: boolean): Promise<void
 		let mapped: ApiError | undefined;
 		try {
 			mapped = await context.get("writeError")?.(error);
-		} catch {}
+		} catch {
+			// fall back to unavailable error when custom mapper throws
+		}
 		throw mapped ?? new ApiError("unavailable", "write transaction failed");
 	}
 	context.set("mcpWrite", true);
@@ -216,7 +218,9 @@ async function commit(context: McpContext, skipEmbedding: boolean): Promise<void
 				console.error("derived_work_failed");
 			}),
 		);
-	} catch {}
+	} catch {
+		// executionCtx may be absent in direct unit tests
+	}
 }
 
 export async function callTool(

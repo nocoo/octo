@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { AdminClient } from "../lib/api";
 import type { LibraryMemory } from "./library";
 import { BulkModel } from "./library-bulk";

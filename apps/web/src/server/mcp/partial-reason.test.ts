@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { setup } from "./__tests__/app";
 
 describe("MCP search completeness", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { ERROR_CODES, errorCodeSchema, HTTP_STATUS_BY_CODE } from "./errors";
 
 describe("error codes", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { openTestD1 } from "./__tests__/sqlite-d1";
 import { TagRepo } from "./tags";
 
@@ -9,7 +9,7 @@ describe("staged tag resolution", () => {
 		const tags = new TagRepo(db, undefined, undefined, statements);
 		const first = await tags.resolveMany(["Alpha", "alpha"]);
 		expect(first).toHaveLength(1);
-		expect(await tags.getById(first[0]?.id ?? "")).toEqual(first[0]);
+		expect(await tags.getById(first[0]?.id ?? "")).toEqual(first[0] ?? null);
 		expect(await tags.resolveMany(["alpha"])).toEqual(first);
 		expect(statements).toHaveLength(1);
 		expect((await db.prepare("SELECT * FROM tags").all()).results).toEqual([]);

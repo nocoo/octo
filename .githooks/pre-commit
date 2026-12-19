@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+bun fmt --staged --no-script
+bun lint --staged --no-script --max-warnings=0
+bun run scripts/pre-commit.ts
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "pre-commit: gitleaks is required" >&2
+	exit 1
+fi
+gitleaks git --staged --no-banner --redact --config=.gitleaks.toml

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { bytesToHex, hmacSha256Hex, sha256Hex, timingSafeEqualHex } from "./crypto";
 
 describe("crypto helpers", () => {

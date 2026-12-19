@@ -114,13 +114,26 @@ export async function waitLive(base: string, timeoutMs: number, sleeper = sleep)
 	throw new Error("live poll timeout");
 }
 
-export function spawnVitestProcess(
+export function e2eApiTargets(shard?: ShardSpec, base = root): string[] {
+	const files = readdirSync(join(base, "tests/api"))
+		.filter(
+			(name) =>
+				name.endsWith(".test.ts") &&
+				name !== "author-profile-runtime.test.ts" &&
+				name !== "search-ranking.test.ts",
+		)
+		.sort((a, b) => a.localeCompare(b))
+		.map((name) => `tests/api/${name}`);
+	return [...files, ...(shard ? [`--shard=${shard.raw}`] : [])];
+}
+
+export function spawnTestProcess(
 	env: Record<string, string>,
 	spawnFn: typeof spawn = spawn,
-	targets: string[] = ["tests/api", "--config", "vitest.e2e.config.ts"],
+	targets: string[] = e2eApiTargets(),
 ): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const child = spawnFn(join(root, "node_modules/.bin/vitest"), ["run", ...targets], {
+		const child = spawnFn("bun", ["test", "--timeout", "120000", ...targets], {
 			cwd: root,
 			env: { ...process.env, ...env },
 			stdio: "inherit",
@@ -137,7 +150,7 @@ export function spawnVitestProcess(
 			if (code === 0) {
 				resolve();
 			} else {
-				reject(new Error(`vitest exited ${code}`));
+				reject(new Error(`bun test exited ${code}`));
 			}
 		});
 	});
@@ -153,7 +166,7 @@ export async function createExclusiveDir(path: string): Promise<void> {
 				? String((err as { code: unknown }).code)
 				: "";
 		if (code === "EEXIST") {
-			throw new Error(`persist dir already exists: ${path}`);
+			throw new Error(`persist dir already exists: ${path}`, { cause: err });
 		}
 		throw err;
 	}
@@ -342,7 +355,7 @@ export async function runAuthorProfileRuntimeL2(options: {
 		await runtime.ready;
 		const base = `http://127.0.0.1:${port}`;
 		await (options.wait ?? waitLive)(base, 60_000);
-		await spawnVitestProcess(
+		await spawnTestProcess(
 			{
 				OCTO_E2E: base,
 				OCTO_JWKS_STATE: options.jwksStatePath,
@@ -350,7 +363,7 @@ export async function runAuthorProfileRuntimeL2(options: {
 				OCTO_E2E_PROFILE: "1",
 			},
 			spawn,
-			["--config", "vitest.e2e-profile.config.ts"],
+			["tests/api/author-profile-runtime.test.ts"],
 		);
 	} finally {
 		await runtime.dispose();
@@ -394,7 +407,7 @@ export type RunE2eOptions = {
 	port?: number;
 	jwksPort?: number;
 	shard?: ShardSpec;
-	spawnVitest?: (
+	spawnTest?: (
 		env: Record<string, string>,
 		spawnFn?: typeof spawn,
 		targets?: string[],
@@ -480,13 +493,11 @@ export async function runE2eApi(options: RunE2eOptions = {}): Promise<number> {
 			OCTO_JWKS_PORT: String(jwksPort),
 			OCTO_E2E_DIRECT_D1: "1",
 		};
-		const targets = [
-			"tests/api",
-			"--config",
-			"vitest.e2e.config.ts",
-			...(options.shard ? [`--shard=${options.shard.raw}`] : []),
-		];
-		await (options.spawnVitest ?? spawnVitestProcess)(env, spawn, targets);
+		const runTest = options.spawnTest ?? spawnTestProcess;
+		if (!options.shard || options.shard.index === 1) {
+			await runTest(env, spawn, ["tests/api/search-ranking.test.ts"]);
+		}
+		await runTest(env, spawn, e2eApiTargets(options.shard));
 		const runProfile = !options.shard || options.shard.index === options.shard.total;
 		if (runProfile) {
 			await (options.authorProfileRuntime ?? runAuthorProfileRuntimeL2)({

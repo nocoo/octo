@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
 	chunkBoundParams,
 	D1_MAX_BOUND_PARAMS,

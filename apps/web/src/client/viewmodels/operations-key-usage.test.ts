@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { KeyUsageModel } from "./operations-key-usage";
 
 const now = () => Date.parse("2026-10-18T00:30:00+08:00");

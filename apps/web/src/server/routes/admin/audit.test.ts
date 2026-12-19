@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { auditRow, queryFixture } from "../../audit/__tests__/queries";
 import { adminAuditRoutes } from "./audit";
 
@@ -49,7 +49,7 @@ describe("admin audit query", () => {
 		expect(body.items.map((row) => row.id)).toEqual(["b", "a"]);
 		expect(body.items[0]?.at).toBe("2026-10-17T23:59:59.999Z");
 		expect(body.next_cursor).toBeNull();
-		expect(body.items[0]).toEqual({
+		expect(body.items[0] as unknown).toEqual({
 			id: "b",
 			at: "2026-10-17T23:59:59.999Z",
 			actor: "key:AAAAAAAAAAAA",

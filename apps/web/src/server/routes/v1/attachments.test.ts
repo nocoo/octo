@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { MAX_ATTACHMENT_BYTES } from "../../attachments/content-type";
 import type { ApiPrincipal } from "../../auth/authorize";
 import type { AppVars, Env } from "../../env";

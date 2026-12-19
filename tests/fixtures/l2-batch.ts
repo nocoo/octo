@@ -1,4 +1,4 @@
-import { afterAll } from "vitest";
+import { afterAll } from "bun:test";
 import { generateApiKeyMaterial, hashSecret } from "../../apps/web/src/server/auth/api-key";
 import {
 	type FixtureD1Session,

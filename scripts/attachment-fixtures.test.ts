@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { seedAttachmentKey } from "./attachment-fixtures";
 import { migrationSqlForNode } from "./sqlite-test";
 

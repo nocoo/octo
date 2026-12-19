@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { sqliteD1 } from "../../../../../tests/fixtures/sqlite-d1";
 import { MemoryRepo, type MemoryWrite } from "../repo/memories";
 import { runFtsChannel } from "./fts-channel";

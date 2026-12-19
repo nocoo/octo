@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { fixture } from "../settings/__tests__/fixture";
 import { backfillMemory } from "../settings/backfill";
 import { runDerivedTasks } from "../sync/tasks";
@@ -82,7 +82,10 @@ describe.each(["direct", "staged"] as const)("%s legacy-hash restore", (mode) =>
 			});
 			expect(restored.content_hash).toBe(canonicalHash);
 			const [after] = await repo.vectorsByMemory(input.id);
-			expect(after).toEqual({ ...before, content_hash: stale ? vectorHash : canonicalHash });
+			expect(after as unknown).toEqual({
+				...before,
+				content_hash: stale ? vectorHash : canonicalHash,
+			});
 			expect(await repo.vectorStatus(input.id, canonicalHash)).toEqual([
 				{ profile: "tiny", indexed: false, stale },
 			]);

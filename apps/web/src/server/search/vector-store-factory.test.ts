@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import cloudflareConfig from "../../../cloudflare.config";
 import type { Env } from "../env";
 import { CloudflareVectorStore } from "../ports/vector/cloudflare";

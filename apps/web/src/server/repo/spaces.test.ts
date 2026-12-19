@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { asD1, FakeD1 } from "./__tests__/fake-d1";
 import { ensureAutoOwnSpace, SpaceRepo } from "./spaces";
 

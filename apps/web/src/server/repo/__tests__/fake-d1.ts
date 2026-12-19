@@ -61,7 +61,8 @@ export class FakeD1 {
 	hideSlug = false;
 
 	prepare(sql: string): Stmt {
-		const self = this;
+		const exec = (query: string, binds: unknown[]) => this.exec(query, binds);
+		const changeCount = () => this.changes.length;
 		const stmt: Stmt = {
 			sql,
 			binds: [],
@@ -77,14 +78,14 @@ export class FakeD1 {
 				return (results[0] ?? null) as never;
 			},
 			async all() {
-				return { results: self.exec(this.sql, this.binds) as never[] };
+				return { results: exec(this.sql, this.binds) as never[] };
 			},
 			async run() {
-				const before = self.changes.length;
-				self.exec(this.sql, this.binds);
+				const before = changeCount();
+				exec(this.sql, this.binds);
 				let changes = 0;
 				if (this.sql.includes("INSERT INTO changes") && this.sql.includes("SELECT 'memory'")) {
-					changes = self.changes.length - before;
+					changes = changeCount() - before;
 				}
 				return { success: true as const, meta: { changes } };
 			},

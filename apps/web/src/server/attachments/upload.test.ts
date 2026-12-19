@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { ApiError } from "../lib/errors";
 import { MAX_ATTACHMENT_BYTES } from "./content-type";
 import { parseAttachmentUpload, parseMultipartUpload, parseRawUpload } from "./upload";

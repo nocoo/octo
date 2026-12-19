@@ -1,5 +1,5 @@
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { JSON_BODY_MAX_BYTES } from "../lib/validate";
 import { names, setup } from "./__tests__/app";
 
@@ -190,21 +190,17 @@ describe("stateless MCP transport", () => {
 
 	it("allows only the fixed origin for each environment", async () => {
 		const { rpc, headers, env, flush } = await setup();
-		expect(
-			(
-				await rpc("tools/list", undefined, {
-					headers: { ...headers, Origin: "https://octo.hexly.ai" },
-				})
-			).status,
-		).toBe(200);
+		const prod = await rpc("tools/list", undefined, {
+			headers: { ...headers, Origin: "https://octo.hexly.ai" },
+		});
+		expect(prod.status).toBe(200);
+		await prod.text();
 		env.RESOURCE_ENV = "development";
-		expect(
-			(
-				await rpc("tools/list", undefined, {
-					headers: { ...headers, Origin: "https://octo.dev.hexly.ai" },
-				})
-			).status,
-		).toBe(200);
+		const dev = await rpc("tools/list", undefined, {
+			headers: { ...headers, Origin: "https://octo.dev.hexly.ai" },
+		});
+		expect(dev.status).toBe(200);
+		await dev.text();
 		await flush();
 	});
 
@@ -222,19 +218,21 @@ describe("stateless MCP transport", () => {
 		await flush();
 	});
 
-	it.each([
+	for (const body of [
 		null,
 		[],
 		[{ jsonrpc: "2.0", id: 1, method: "tools/list" }],
 		{},
 		{ jsonrpc: "2.0", id: false, method: "tools/list" },
-	])("rejects invalid envelope %j", async (body) => {
-		const { request, flush } = await setup();
-		const response = await request(body);
-		expect(response.status).toBe(400);
-		expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32600 } });
-		await flush();
-	});
+	]) {
+		it(`rejects invalid envelope ${JSON.stringify(body)}`, async () => {
+			const { request, flush } = await setup();
+			const response = await request(body);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32600 } });
+			await flush();
+		});
+	}
 
 	it("bounds parsing and reports malformed JSON", async () => {
 		const { rpc, headers, flush } = await setup();

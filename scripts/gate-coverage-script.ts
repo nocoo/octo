@@ -9,9 +9,9 @@ export async function assertCoverageScript(packagePath = "package.json"): Promis
 		console.error("gate:coverage-script: missing test:coverage script");
 		return 1;
 	}
-	if (!command.includes("vitest") || !command.includes("--coverage")) {
+	if (!command.includes("bun test") || !command.includes("--coverage")) {
 		console.error(
-			`gate:coverage-script: test:coverage must invoke vitest --coverage (got ${command})`,
+			`gate:coverage-script: test:coverage must invoke bun test --coverage (got ${command})`,
 		);
 		return 1;
 	}

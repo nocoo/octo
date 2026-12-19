@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { insertSpace, insertTinyProfile, openTestD1 } from "./__tests__/sqlite-d1";
 import { MemoryRepo, type MemoryWrite } from "./memories";
 import { resolveVectorWrite } from "./memories-vector";

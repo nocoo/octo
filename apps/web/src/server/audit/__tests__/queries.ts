@@ -20,8 +20,10 @@ export function auditRow(
 	},
 ) {
 	sqlite
-		.prepare(`INSERT INTO audit_log (id, at, actor, method, route, status, request_id, duration_ms, bytes_in, bytes_out)
-	VALUES (?, ?, ?, ?, ?, ?, 'request', 1, ?, ?)`)
+		.prepare(
+			`INSERT INTO audit_log (id, at, actor, method, route, status, request_id, duration_ms, bytes_in, bytes_out)
+	VALUES (?, ?, ?, ?, ?, ?, 'request', 1, ?, ?)`,
+		)
 		.run(
 			row.id,
 			row.at ?? Date.UTC(2026, 9, 17),

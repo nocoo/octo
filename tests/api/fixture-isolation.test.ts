@@ -1,7 +1,7 @@
 import { link, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { type FixtureD1Session, openFixtureD1 } from "../../scripts/fixture-d1";
 import { openLocalD1 } from "../../scripts/local-d1";
 

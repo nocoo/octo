@@ -51,7 +51,9 @@ async function assertMarker(db: D1Database): Promise<void> {
 			)?.value === "test"
 		)
 			return;
-	} catch {}
+	} catch {
+		// missing table or marker fails closed below
+	}
 	throw new Error("refusing fixture SQL without _test_marker env=test");
 }
 
@@ -147,10 +149,11 @@ export async function openDirectSqliteD1(
 	const checkMarker = () => {
 		try {
 			const row = db.prepare("SELECT value FROM _test_marker WHERE key = 'env'").get() as
-				| { value?: string }
-				| undefined;
+				{ value?: string } | undefined;
 			if (row?.value === "test") return;
-		} catch {}
+		} catch {
+			// missing table or marker fails closed below
+		}
 		throw new Error("refusing fixture SQL without _test_marker env=test");
 	};
 	try {

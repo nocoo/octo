@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { D1Database } from "@cloudflare/workers-types";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { openDirectSqliteD1, openFixtureD1, waitForFixtureBackground } from "./fixture-d1";
 import type { LocalD1Handle } from "./local-d1";
 
@@ -34,12 +34,10 @@ function binding() {
 	const prepare = vi.fn((sql: string) => ({ sql, first }));
 	const batch = vi.fn(async (_statements: unknown[]) => [{ results: [{ n: 1 }], success: true }]);
 	const dispose = vi.fn(async () => {});
-	const open = vi.fn(
-		async (): Promise<LocalD1Handle> => ({
-			db: { prepare, batch } as unknown as D1Database,
-			dispose,
-		}),
-	);
+	const open = vi.fn(async (): Promise<LocalD1Handle> => ({
+		db: { prepare, batch } as unknown as D1Database,
+		dispose,
+	}));
 	return { first, prepare, batch, dispose, open };
 }
 

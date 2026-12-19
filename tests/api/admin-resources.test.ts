@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { L2_ACCESS_AUD, l2AccessIss, loadJwksState, signAccessJwt } from "../../scripts/jwks-stub";
 import { L2_JWKS_PORT } from "../../scripts/ports";
 import { e2eD1, query, sqlText } from "../fixtures/l2-batch";

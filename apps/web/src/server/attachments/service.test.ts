@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import type { ApiPrincipal } from "../auth/authorize";
 import { ApiError } from "../lib/errors";
 import type { AttachmentRepo } from "./repo";

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { ADMIN_ORIGIN_DEV, adminWriteOriginMiddleware } from "../../auth/origin";
 import type { AppVars, Env } from "../../env";
 import { toErrorResponse } from "../../lib/errors";

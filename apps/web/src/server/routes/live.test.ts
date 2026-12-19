@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { APP_VERSION } from "../../lib/version";
 import type { Env } from "../env";
 import { liveResponse } from "./live";

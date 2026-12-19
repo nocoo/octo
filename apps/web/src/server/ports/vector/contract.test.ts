@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "bun:test";
 import { migrationSqlForNode } from "../../../../../../scripts/sqlite-test";
 import { encodeFloat32Vector } from "../../search/math";
 import { CloudflareVectorStore } from "./cloudflare";

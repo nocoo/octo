@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { isVectorRateLimit, vectorErrorDetails } from "./vector-errors";
 
 describe("vector rate limits", () => {

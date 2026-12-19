@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { createE2eLocalConfigJson } from "./e2e";
 import { ensureClientAssets } from "./ensure-dev-vars";
 import { bundleWorker, miniflareOptions } from "./miniflare";
@@ -79,23 +79,32 @@ describe("direct Miniflare runtime", () => {
 		expect(() => miniflareOptions(json, "/run", "", {})).toThrow();
 	});
 	it("bundles the actual fixture entrypoint without writing shared files", async () => {
-		const build = vi
-			.fn()
-			.mockResolvedValue({ success: true, outputs: [{ text: async () => "worker code" }] });
-		vi.stubGlobal("Bun", { build });
-		expect(await bundleWorker("/worker.ts")).toBe("worker code");
-		expect(build).toHaveBeenCalledWith({
-			entrypoints: ["/worker.ts"],
-			target: "browser",
-			format: "esm",
-		});
-		build.mockResolvedValueOnce({
-			success: false,
-			outputs: [],
-			logs: [new Error("compile failed")],
-		});
-		await expect(bundleWorker("/worker.ts")).rejects.toThrow("Worker bundle failed");
-		build.mockResolvedValueOnce({ success: true, outputs: [], logs: [] });
-		await expect(bundleWorker("/worker.ts")).rejects.toThrow("Worker bundle failed");
+		const build = vi.spyOn(Bun, "build").mockResolvedValue({
+			success: true,
+			outputs: [{ text: async () => "worker code" }],
+			logs: [],
+		} as unknown as Awaited<ReturnType<typeof Bun.build>>);
+		try {
+			expect(await bundleWorker("/worker.ts")).toBe("worker code");
+			expect(build).toHaveBeenCalledWith({
+				entrypoints: ["/worker.ts"],
+				target: "browser",
+				format: "esm",
+			});
+			build.mockResolvedValueOnce({
+				success: false,
+				outputs: [],
+				logs: [new Error("compile failed")],
+			} as unknown as Awaited<ReturnType<typeof Bun.build>>);
+			await expect(bundleWorker("/worker.ts")).rejects.toThrow("Worker bundle failed");
+			build.mockResolvedValueOnce({
+				success: true,
+				outputs: [],
+				logs: [],
+			} as unknown as Awaited<ReturnType<typeof Bun.build>>);
+			await expect(bundleWorker("/worker.ts")).rejects.toThrow("Worker bundle failed");
+		} finally {
+			build.mockRestore();
+		}
 	});
 });

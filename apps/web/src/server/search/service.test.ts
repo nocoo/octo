@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { DEFAULT_FUSION, fuseChannels } from "./fusion";
 import { encodeFloat32Vector, l2Normalize } from "./math";
 import { searchMemories } from "./service";

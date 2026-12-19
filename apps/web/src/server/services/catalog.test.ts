@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { migratedSqlite } from "../repo/__tests__/sqlite-d1";
 import { testApiPrincipal } from "../test-principal";
 import { listTags } from "./catalog";

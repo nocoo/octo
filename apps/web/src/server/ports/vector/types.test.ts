@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { capVectorTopK, VECTOR_TOPK_NO_METADATA, VECTOR_TOPK_WITH_METADATA } from "./types";
 
 describe("capVectorTopK", () => {

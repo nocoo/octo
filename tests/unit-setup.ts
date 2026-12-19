@@ -1,6 +1,6 @@
 process.env.TZ = "UTC";
 
-import { vi } from "vitest";
+import { vi } from "bun:test";
 
 const realFetch = globalThis.fetch.bind(globalThis);
 

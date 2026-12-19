@@ -7,8 +7,9 @@ import { runIfMain } from "./cli";
 import { assertNodeRuntime } from "./node-runtime";
 
 export const L1_SCRIPTS = [
-	"typecheck",
+	"format",
 	"lint",
+	"typecheck",
 	"gate:test-skip",
 	"gate:no-remote",
 	"gate:cf-vars",

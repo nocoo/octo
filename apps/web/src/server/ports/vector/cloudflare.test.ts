@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { CloudflareVectorStore } from "./cloudflare";
 
 describe("CloudflareVectorStore", () => {
@@ -55,14 +55,14 @@ describe("CloudflareVectorStore", () => {
 	});
 
 	it("omits filter when not provided", async () => {
-		const query = vi.fn(async () => ({ matches: [] }));
+		const query = vi.fn(async (_vector: number[], _options?: unknown) => ({ matches: [] }));
 		const store = new CloudflareVectorStore({ query } as never);
 		await store.query({ vector: [1], topK: 5, returnMetadata: false });
 		expect(query.mock.calls).toEqual([[[1], { topK: 5, returnMetadata: "none" }]]);
 	});
 
 	it("passes filters when metadata is enabled", async () => {
-		const query = vi.fn(async () => ({ matches: [] }));
+		const query = vi.fn(async (_vector: number[], _options?: unknown) => ({ matches: [] }));
 		const store = new CloudflareVectorStore({ query } as never);
 		await store.query({
 			vector: [1],
@@ -76,7 +76,7 @@ describe("CloudflareVectorStore", () => {
 	});
 
 	it("caps metadata queries at 50", async () => {
-		const query = vi.fn(async () => ({ matches: [] }));
+		const query = vi.fn(async (_vector: number[], _options?: unknown) => ({ matches: [] }));
 		const store = new CloudflareVectorStore({ query } as never);
 		await store.query({ vector: [1], topK: 80, returnMetadata: true });
 		expect(query.mock.calls).toEqual([[[1], { topK: 50, returnMetadata: "all" }]]);
@@ -88,7 +88,7 @@ describe("CloudflareVectorStore", () => {
 	])(
 		"maps every partition with metadata=$returnMetadata",
 		async ({ returnMetadata, metadataLevel, topK }) => {
-			const query = vi.fn(async () => ({ matches: [] }));
+			const query = vi.fn(async (_vector: number[], _options?: unknown) => ({ matches: [] }));
 			const sources = ["first".padEnd(1100, "x"), "second".padEnd(1100, "x")];
 			await new CloudflareVectorStore({ query } as never).query({
 				vector: [1],

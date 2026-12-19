@@ -47,9 +47,10 @@ export function EmbeddingPage() {
 	const testFeedbackRequested = useRef(false);
 	const secret = useRef<HTMLInputElement>(null);
 	useEffect(() => {
+		const input = secret.current;
 		void model.load();
 		return () => {
-			if (secret.current) secret.current.value = "";
+			if (input) input.value = "";
 			model.dispose();
 		};
 	}, [model]);

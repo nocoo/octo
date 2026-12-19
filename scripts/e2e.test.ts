@@ -4,12 +4,13 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import {
 	assertLocalConfigJson,
 	assertPortFree,
 	createE2eLocalConfigJson,
 	createExclusiveDir,
+	e2eApiTargets,
 	e2eEnvContents,
 	listenError,
 	listenErrorCode,
@@ -19,7 +20,7 @@ import {
 	prepareE2eDb,
 	root,
 	runE2eApi,
-	spawnVitestProcess,
+	spawnTestProcess,
 	stopChild,
 	stopProcessGroup,
 	waitLive,
@@ -149,7 +150,7 @@ describe("e2e helpers", () => {
 });
 
 describe("runE2eApi", () => {
-	it.each(["bundle", "construct", "ready", "live", "vitest", "dispose", "signal"])(
+	it.each(["bundle", "construct", "ready", "live", "runner", "dispose", "signal"])(
 		"closes owned resources on %s failure",
 		async (stage) => {
 			const close = vi.fn(async () => undefined);
@@ -157,7 +158,7 @@ describe("runE2eApi", () => {
 				if (stage === "dispose") throw new Error("dispose failed");
 			});
 			const vitest = vi.fn(async () => {
-				if (stage === "vitest") throw new Error("vitest failed");
+				if (stage === "runner") throw new Error("runner failed");
 			});
 			const create = vi.fn(() => {
 				if (stage === "construct") throw new Error("construct failed");
@@ -189,7 +190,7 @@ describe("runE2eApi", () => {
 					wait: async () => {
 						if (stage === "live") throw new Error("live failed");
 					},
-					spawnVitest: vitest,
+					spawnTest: vitest,
 					authorProfileRuntime: async () => undefined,
 				}),
 			).rejects.toThrow(stage === "signal" ? "interrupted" : `${stage} failed`);
@@ -201,7 +202,7 @@ describe("runE2eApi", () => {
 			if (stage === "signal") expect(create).not.toHaveBeenCalled();
 		},
 	);
-	it("starts direct Miniflare, runs vitest, and disposes the runtime", async () => {
+	it("starts direct Miniflare, runs bun test, and disposes the runtime", async () => {
 		const child = new EventEmitter() as ChildProcess & EventEmitter & { exitCode: number | null };
 		Object.defineProperty(child, "exitCode", { writable: true, value: null });
 		child.stdout = new EventEmitter() as ChildProcess["stdout"];
@@ -242,7 +243,7 @@ describe("runE2eApi", () => {
 				expect(options.resourcePersistencePath).toContain(".cloudflare/e2e/");
 				return { ready: Promise.resolve(new URL("http://127.0.0.1:18059")), dispose };
 			},
-			spawnVitest: vitest,
+			spawnTest: vitest,
 			authorProfileRuntime: async () => undefined,
 		});
 		expect(code).toBe(0);
@@ -296,7 +297,7 @@ describe("runE2eApi", () => {
 				assertFree: async () => undefined,
 				wait: async () => undefined,
 				createRuntime: () => ({ ready: Promise.resolve(new URL("http://127.0.0.1")), dispose }),
-				spawnVitest: async () => undefined,
+				spawnTest: async () => undefined,
 				authorProfileRuntime: async () => undefined,
 			}),
 		).toBe(0);
@@ -353,7 +354,7 @@ describe("runE2eApi", () => {
 				ready: Promise.resolve(new URL("http://127.0.0.1")),
 				dispose: async () => undefined,
 			}),
-			spawnVitest: async () => undefined,
+			spawnTest: async () => undefined,
 			authorProfileRuntime: async () => undefined,
 		});
 		expect(killed).toEqual([]);
@@ -408,8 +409,8 @@ describe("runE2eApi", () => {
 		expect(() => parseShardFlag(["--shard=3/2"])).toThrow("invalid --shard range");
 	});
 
-	it("forwards --shard to vitest and runs authorProfileRuntime only on the last shard", async () => {
-		const vitest = vi.fn<
+	it("forwards --shard to bun test and runs authorProfileRuntime only on the last shard", async () => {
+		const runner = vi.fn<
 			(
 				env: Record<string, string>,
 				spawnFn?: typeof import("node:child_process").spawn,
@@ -435,40 +436,35 @@ describe("runE2eApi", () => {
 				ready: Promise.resolve(new URL("http://127.0.0.1")),
 				dispose: async () => undefined,
 			}),
-			spawnVitest: vitest,
+			spawnTest: runner,
 			authorProfileRuntime: profile,
 		};
 		await runE2eApi({ ...baseOpts, shard: { raw: "1/2", index: 1, total: 2 } });
-		expect(vitest.mock.calls[0]?.[2]).toEqual([
-			"tests/api",
-			"--config",
-			"vitest.e2e.config.ts",
-			"--shard=1/2",
-		]);
+		expect(runner.mock.calls[0]?.[2]).toEqual(["tests/api/search-ranking.test.ts"]);
+		const firstTargets = runner.mock.calls[1]?.[2];
+		expect(firstTargets).toEqual(e2eApiTargets({ raw: "1/2", index: 1, total: 2 }));
+		expect(firstTargets).not.toContain("tests/api/search-ranking.test.ts");
+		expect(firstTargets).not.toContain("tests/api/author-profile-runtime.test.ts");
+		expect(firstTargets?.at(-1)).toBe("--shard=1/2");
 		expect(profile).not.toHaveBeenCalled();
 
 		await runE2eApi({ ...baseOpts, shard: { raw: "2/2", index: 2, total: 2 } });
-		expect(vitest.mock.calls[1]?.[2]).toEqual([
-			"tests/api",
-			"--config",
-			"vitest.e2e.config.ts",
-			"--shard=2/2",
-		]);
+		expect(runner.mock.calls[2]?.[2]).toEqual(e2eApiTargets({ raw: "2/2", index: 2, total: 2 }));
 		expect(profile).toHaveBeenCalledTimes(1);
 	});
 
-	it("resolves or rejects the vitest child", async () => {
+	it("resolves or rejects the bun test child", async () => {
 		const ok = { on: (event: string, cb: (code: number) => void) => event === "exit" && cb(0) };
-		await spawnVitestProcess(
+		await spawnTestProcess(
 			{ OCTO_E2E: "http://127.0.0.1" },
 			(() => ok) as unknown as typeof import("node:child_process").spawn,
 		);
 		const bad = { on: (event: string, cb: (code: number) => void) => event === "exit" && cb(2) };
 		await expect(
-			spawnVitestProcess(
+			spawnTestProcess(
 				{ OCTO_E2E: "http://127.0.0.1" },
 				(() => bad) as unknown as typeof import("node:child_process").spawn,
 			),
-		).rejects.toThrow("vitest exited 2");
+		).rejects.toThrow("bun test exited 2");
 	});
 });

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { assertLocalSeedConfig, main, type SeedFetch, seedDemo } from "./seed-demo";
 import type { DemoMemory, DemoSpace } from "./seed-demo-data";
 

@@ -1,11 +1,11 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { assertCoverageScript, main } from "./gate-coverage-script";
 
 describe("gate:coverage-script", () => {
-	it("rejects a missing or fake vitest coverage command", async () => {
+	it("rejects a missing or fake bun test coverage command", async () => {
 		const root = join(tmpdir(), `octo-cov-gate-${Date.now()}`);
 		await mkdir(root, { recursive: true });
 		const manifest = join(root, "package.json");
@@ -17,7 +17,7 @@ describe("gate:coverage-script", () => {
 			expect(await assertCoverageScript(manifest)).toBe(1);
 			await writeFile(
 				manifest,
-				`${JSON.stringify({ scripts: { "test:coverage": "vitest run --coverage" } }, null, 2)}\n`,
+				`${JSON.stringify({ scripts: { "test:coverage": "bun test --coverage" } }, null, 2)}\n`,
 			);
 			expect(await assertCoverageScript(manifest)).toBe(0);
 			expect(await main()).toBe(0);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { base, e2eD1, post, query, seedKey, seedSpace, sqlText } from "../fixtures/l2-batch";
 import { callTool, type RpcResponse, type ToolResult } from "./mcp-helpers";
 

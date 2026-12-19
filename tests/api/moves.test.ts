@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { base, e2eD1, query, seedKey, sqlText } from "../fixtures/l2-batch";
 
 async function fixture() {

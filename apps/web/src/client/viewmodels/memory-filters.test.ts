@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import {
 	applyMemoryFilters,
 	filterChoices,
@@ -33,7 +33,7 @@ describe("memory filter presentation", () => {
 			"time_from",
 			"importance_min",
 		])
-			expect(next.get(name)).toBe(form.get(name));
+			expect(next.get(name)).toBe(form.get(name) as string | null);
 		for (const name of ["q", "mode", "view", "limit"])
 			expect(next.get(name)).toBe(params.get(name));
 		expect(next.has("cursor")).toBe(false);

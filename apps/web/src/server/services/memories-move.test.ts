@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "bun:test";
 import { type ApiPrincipal, parseOps } from "../auth/authorize";
 import type { Env } from "../env";
 import { insertSpace, insertTinyProfile, openTestD1 } from "../repo/__tests__/sqlite-d1";

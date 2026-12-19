@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { base, e2eD1, seedKey } from "../fixtures/l2-batch";
 
 it("round-trips caller tag order and versions a pure reorder over HTTP", async () => {

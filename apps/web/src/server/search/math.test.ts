@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import {
 	decodeFloat32Vector,
 	dot,
@@ -19,8 +19,8 @@ describe("l2Normalize", () => {
 		[3e300, 4e300],
 		[3e-300, 4e-300],
 		[Number.MIN_VALUE, Number.MIN_VALUE],
-	])("normalizes finite magnitudes without overflow: %j", (...values) => {
-		const result = l2Normalize(values);
+	])("normalizes finite magnitudes without overflow: %j", (a, b) => {
+		const result = l2Normalize([a, b]);
 		expect(result.every(Number.isFinite)).toBe(true);
 		expect(dot(result, result)).toBeCloseTo(1, 12);
 	});
@@ -28,8 +28,8 @@ describe("l2Normalize", () => {
 	it.each([
 		[Infinity, 1],
 		[NaN, 1],
-	])("rejects non-finite components: %j", (...values) => {
-		expect(() => l2Normalize(values)).toThrow("finite");
+	])("rejects non-finite components: %j", (a, b) => {
+		expect(() => l2Normalize([a, b])).toThrow("finite");
 	});
 
 	it("rejects a zero vector", () => {
