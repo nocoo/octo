@@ -462,7 +462,7 @@ export async function synchronizeVectors(
 			target === null
 				? `WITH picked AS (
 					SELECT job.memory_id, job.generation, mv.content_hash, mv.dim, mv.indexed_at
-					FROM vector_sync_jobs job
+					FROM vector_sync_jobs job INDEXED BY vector_sync_visibility_pending
 					CROSS JOIN memory_vectors mv ON mv.memory_id = job.memory_id
 					CROSS JOIN memories memory ON memory.id = job.memory_id
 					CROSS JOIN embedding_profiles profile ON profile.id = mv.profile_id
