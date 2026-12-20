@@ -16,7 +16,6 @@ import {
 	SidebarFooter,
 	SidebarGroup,
 	SidebarHeader,
-	SidebarIconItem,
 	SidebarItem,
 	SidebarNav,
 	SidebarProvider,
@@ -24,9 +23,6 @@ import {
 	SidebarToggle,
 	SidebarUser,
 	ThemeToggle,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
 } from "@nocoo/basalt";
 import { AppHeader, AppHeaderMenuButton, ProjectLinks } from "@nocoo/basalt/components/app-header";
 import { AppMain, AppSkipLink, AppShell as Frame } from "@nocoo/basalt/components/app-shell";
@@ -49,7 +45,7 @@ import {
 	Tags,
 	Trash2,
 } from "@nocoo/basalt/icons";
-import { Fragment, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { APP_VERSION } from "../../../lib/version";
 import {
@@ -97,14 +93,12 @@ type Identity = {
 
 function ShellSidebar({
 	identity,
-	collapsed,
 	drawerDismiss = false,
 	onDrawerDismiss,
 	onOpenPalette,
 	onNavigate,
 }: {
 	identity: Identity;
-	collapsed: boolean;
 	drawerDismiss?: boolean;
 	onDrawerDismiss?: () => void;
 	onOpenPalette: () => void;
@@ -159,55 +153,32 @@ function ShellSidebar({
 				<SidebarSearch onClick={onOpenPalette} shortcut="⌘ K">
 					搜索与命令
 				</SidebarSearch>
-				{navigationGroups.map((group) => {
-					const items = sidebarNavigation
-						.filter((item) => item.group === group)
-						.map((item) => {
-							const Icon = icons[item.icon];
-							const icon = (
-								<Icon
-									key={item.href}
-									className="octo-nav-icon"
-									size={18}
-									strokeWidth={1.5}
-									aria-hidden="true"
-								/>
-							);
-							return collapsed ? (
-								<Tooltip key={item.href}>
-									<TooltipTrigger asChild>
-										<SidebarIconItem
-											active={active(item.href)}
-											aria-current={active(item.href) ? "page" : undefined}
-											aria-label={item.label}
-											onClick={() => onNavigate(item.href)}
-										>
-											{icon}
-											<span className="sr-only">{item.label}</span>
-										</SidebarIconItem>
-									</TooltipTrigger>
-									<TooltipContent side="right">{item.label}</TooltipContent>
-								</Tooltip>
-							) : (
-								<SidebarItem
-									key={item.href}
-									active={active(item.href)}
-									aria-current={active(item.href) ? "page" : undefined}
-									onClick={() => onNavigate(item.href)}
-								>
-									{icon}
-									<span>{item.label}</span>
-								</SidebarItem>
-							);
-						});
-					return collapsed ? (
-						<Fragment key={group}>{items}</Fragment>
-					) : (
-						<SidebarGroup key={group} label={group} defaultOpen>
-							{items}
-						</SidebarGroup>
-					);
-				})}
+				{navigationGroups.map((group) => (
+					<SidebarGroup key={group} label={group} defaultOpen>
+						{sidebarNavigation
+							.filter((item) => item.group === group)
+							.map((item) => {
+								const Icon = icons[item.icon];
+								return (
+									<SidebarItem
+										key={item.href}
+										active={active(item.href)}
+										aria-current={active(item.href) ? "page" : undefined}
+										icon={
+											<Icon
+												className="octo-nav-icon"
+												size={18}
+												strokeWidth={1.5}
+												aria-hidden="true"
+											/>
+										}
+										label={item.label}
+										onClick={() => onNavigate(item.href)}
+									/>
+								);
+							})}
+					</SidebarGroup>
+				))}
 			</SidebarNav>
 			<SidebarFooter>
 				<SidebarUser
@@ -306,16 +277,11 @@ export function AppShell() {
 					title="主导航"
 					description="选择工作台页面"
 				>
-					<ShellSidebar
-						{...sidebarProps}
-						collapsed={false}
-						drawerDismiss
-						onDrawerDismiss={() => setDrawer(false)}
-					/>
+					<ShellSidebar {...sidebarProps} drawerDismiss onDrawerDismiss={() => setDrawer(false)} />
 				</SidebarDrawer>
 			) : (
 				<SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
-					<ShellSidebar {...sidebarProps} collapsed={collapsed} />
+					<ShellSidebar {...sidebarProps} />
 				</SidebarProvider>
 			)}
 			<AppMain tabIndex={-1}>
