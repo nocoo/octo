@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.7 — 2026-12-20
+
+### Changed
+
+- Upgrade `@nocoo/basalt` from `3.6.3` to `3.7.0` (along with its pinned `@radix-ui/*`, `cmdk`, and `tailwind-merge` transitive updates).
+- Remove the `[data-slot="sheet-close"]` CSS hide workaround from `apps/web/src/client/index.css` while keeping `SidebarToggle mode="dismiss"`.
+- Simplify `ShellSidebar` in `apps/web/src/client/components/layout/app-shell.tsx` to structured `SidebarItem` rows inside `SidebarGroup`.
+
+### Performance
+
+- Window usage rollup and add partial index / hint for vector sync in D1.
+
+### Fixed
+
+- Skip `_test_marker` query in production `/api/live`.
+
 ## 0.8.6 — 2026-12-19
 
 ### Changed
