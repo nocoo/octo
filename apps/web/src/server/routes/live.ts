@@ -6,7 +6,9 @@ import { jsonOk } from "../lib/errors";
 
 export async function liveResponse(env: Env): Promise<Response> {
 	const connected = await probeD1(env.DB);
-	const marker = connected ? await readTestMarker(env.DB) : null;
+	const checkMarker =
+		connected && (env.RESOURCE_ENV === "test" || env.RESOURCE_ENV === "development");
+	const marker = checkMarker ? await readTestMarker(env.DB) : null;
 	return jsonOk(
 		{
 			status: connected ? "ok" : "error",
