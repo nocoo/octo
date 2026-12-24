@@ -9,7 +9,7 @@
 		"deploy:check": "cf deploy --prebuilt --dry-run"
 	},
 	"dependencies": {
-		"@nocoo/basalt": "^3.7.0",
+		"@nocoo/basalt": "^3.8.0",
 		"diff": "^9.0.0",
 		"github-slugger": "^2.0.0",
 		"hono": "4.13.26",
