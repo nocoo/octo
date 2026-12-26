@@ -416,7 +416,6 @@ export function KeysPage() {
 						</DialogDescription>
 					</DialogHeader>
 					<form
-						className="mt-basalt-layout"
 						onSubmit={async (event) => {
 							event.preventDefault();
 							if (rotating) reveal(await model.rotate(rotating.id, Number(grace)));
@@ -534,7 +533,7 @@ export function KeysPage() {
 						</DialogDescription>
 					</DialogHeader>
 					{secret !== null && (
-						<Field label="接口密钥" className="mt-basalt-layout">
+						<Field label="接口密钥">
 							<Input
 								readOnly
 								value={secret}

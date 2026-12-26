@@ -100,7 +100,6 @@ export function KeyForm({
 	return (
 		<form
 			noValidate
-			className="mt-basalt-layout"
 			onSubmit={async (event) => {
 				event.preventDefault();
 				const expiryDate = expiry ? new Date(expiry) : null;

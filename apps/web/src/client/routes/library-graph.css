@@ -145,14 +145,14 @@
 .octo-graph-legend {
 	display: flex;
 	flex-wrap: wrap;
-	column-gap: var(--basalt-space-md);
-	row-gap: var(--basalt-space-xs);
+	column-gap: var(--basalt-space-layout-sm);
+	row-gap: var(--basalt-space-sm);
 }
 
 .octo-graph-legend-item {
 	display: flex;
 	align-items: center;
-	column-gap: var(--basalt-space-xs);
+	column-gap: var(--basalt-space-sm);
 	font-size: var(--basalt-text-xs);
 	white-space: nowrap;
 }
@@ -160,8 +160,7 @@
 .octo-graph-taglist {
 	display: flex;
 	flex-wrap: wrap;
-	column-gap: var(--basalt-space-xs);
-	row-gap: var(--basalt-space-xs);
+	gap: var(--basalt-space-sm);
 }
 
 .octo-graph-hint {

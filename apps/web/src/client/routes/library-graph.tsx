@@ -133,6 +133,8 @@ function GraphDirectory({
 				/>
 				<ToggleGroup
 					type="single"
+					appearance="surface"
+					fullWidth
 					aria-label="节点类型"
 					value={kind}
 					onValueChange={(next) => {
@@ -193,13 +195,7 @@ function GraphInspector({
 			<LayerCard.Header>
 				<Grid columns={2} className="octo-graph-inspector-head">
 					<TagBadge name={kindLabel[selected.kind]} color={kindColor[selected.kind]} size="sm" />
-					<Button
-						variant="ghost"
-						size="icon"
-						aria-label="关闭节点详情"
-						onClick={onClose}
-						className="octo-graph-inspector-close"
-					>
+					<Button variant="ghost" size="icon-sm" aria-label="关闭节点详情" onClick={onClose}>
 						<X size={16} aria-hidden="true" />
 					</Button>
 				</Grid>

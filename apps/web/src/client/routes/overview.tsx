@@ -180,7 +180,7 @@ function BotSheet({ detail, onClose }: { detail: BotDetail; onClose: () => void 
 	const bot = detail.bot;
 	return (
 		<Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<SheetContent side="right" className="octo-detail-sheet">
+			<SheetContent side="right">
 				<SheetHeader>
 					<SheetTitle>{bot?.name ?? "Bot 详情"}</SheetTitle>
 					<SheetDescription>
@@ -219,7 +219,7 @@ function BotSheet({ detail, onClose }: { detail: BotDetail; onClose: () => void 
 function SpaceSheet({ detail, onClose }: { detail: SpaceDetail; onClose: () => void }) {
 	return (
 		<Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<SheetContent side="right" className="octo-detail-sheet">
+			<SheetContent side="right">
 				<SheetHeader>
 					<SheetTitle>{detail.space?.name ?? "空间详情"}</SheetTitle>
 					<SheetDescription>{detail.space?.slug ?? ""}</SheetDescription>

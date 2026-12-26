@@ -72,8 +72,8 @@
 	font-size: inherit;
 }
 .octo-markdown :not(pre) > code {
-	padding: var(--basalt-space-xs) var(--basalt-space-sm);
-	border-radius: var(--basalt-radius-sm);
+	padding-inline: var(--basalt-space-sm);
+	border-radius: var(--basalt-radius-xs);
 	color: hsl(var(--basalt-link));
 	background: hsl(var(--basalt-bright));
 }
@@ -97,7 +97,7 @@
 }
 .octo-markdown :is(th, td) {
 	text-align: start;
-	padding: var(--basalt-space-md) var(--basalt-space-lg);
+	padding: var(--basalt-space-table-y) var(--basalt-space-table-x);
 	border-bottom: 1px solid hsl(var(--basalt-border));
 }
 .octo-markdown :is(ul, ol) {

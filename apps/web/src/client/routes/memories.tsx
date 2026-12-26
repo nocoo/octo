@@ -966,6 +966,8 @@ export function EditorPage() {
 					</Grid>
 					<Grid columns={1} className="octo-memory-mobile">
 						<SegmentControl
+							appearance="surface"
+							fullWidth
 							legend="编辑面板"
 							value={params.get("pane") ?? "write"}
 							options={[

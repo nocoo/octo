@@ -40,7 +40,7 @@
 
 .octo-donut-legend {
 	display: grid;
-	gap: var(--basalt-space-1);
+	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
 	min-inline-size: 0;
@@ -48,14 +48,14 @@
 
 .octo-donut-row {
 	align-items: center;
-	column-gap: var(--basalt-space-2);
+	column-gap: var(--basalt-space-lg);
 	min-inline-size: 0;
 }
 
 .octo-donut-legend dt {
 	display: flex;
 	align-items: center;
-	gap: var(--basalt-space-1_5);
+	gap: var(--basalt-space-lg);
 	min-inline-size: 0;
 	color: hsl(var(--basalt-foreground));
 }
@@ -63,7 +63,7 @@
 .octo-donut-legend dd {
 	display: flex;
 	align-items: baseline;
-	gap: var(--basalt-space-1_5);
+	gap: var(--basalt-space-sm);
 	margin: unset;
 	font-size: var(--basalt-text-xs);
 	font-variant-numeric: tabular-nums;
@@ -86,7 +86,7 @@
 
 .octo-rank {
 	display: grid;
-	gap: var(--basalt-space-0_5);
+	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
 	list-style: none;
@@ -96,10 +96,10 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto auto;
 	align-items: center;
-	column-gap: var(--basalt-space-3);
+	column-gap: var(--basalt-space-layout-sm);
 	inline-size: 100%;
 	block-size: auto;
-	padding: var(--basalt-space-1) var(--basalt-space-2);
+	padding: var(--basalt-space-sm) var(--basalt-space-lg);
 	font-weight: 400;
 	text-align: start;
 }
@@ -153,14 +153,14 @@
 
 .octo-detail-list {
 	display: grid;
-	gap: var(--basalt-space-1);
+	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
 }
 
 .octo-detail-row {
 	align-items: center;
-	column-gap: var(--basalt-space-2);
+	column-gap: var(--basalt-space-lg);
 	min-inline-size: 0;
 }
 

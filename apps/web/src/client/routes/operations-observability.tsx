@@ -105,9 +105,7 @@ export function UsagePage() {
 			sortValue: (row) => row.errors,
 			textAlign: "end",
 			accessor: (row) => (
-				<span
-					className={row.errors ? "text-basalt-tag-danger-foreground font-medium" : "octo-muted"}
-				>
+				<span className={row.errors ? "text-basalt-danger font-medium" : "octo-muted"}>
 					{formatNumber(row.errors)}
 				</span>
 			),
@@ -703,10 +701,8 @@ export function AuditPage() {
 							)}
 							{state.items.length === 0 && !state.loading && (
 								<TableRow>
-									<TableCell colSpan={6} className="ps-basalt-table-edge pe-basalt-table-edge">
-										{state.error ? (
-											"审计记录暂不可用，请重试查询。"
-										) : state.loaded ? (
+									{!state.error && state.loaded ? (
+										<TableCell colSpan={6} style={{ padding: "unset" }}>
 											<LayerCard.Empty
 												className="octo-empty octo-empty--page"
 												icon={<ScrollText aria-hidden="true" />}
@@ -718,10 +714,14 @@ export function AuditPage() {
 													</Button>
 												}
 											/>
-										) : (
-											"审计记录尚未加载，请刷新。"
-										)}
-									</TableCell>
+										</TableCell>
+									) : (
+										<TableCell colSpan={6} className="ps-basalt-table-edge pe-basalt-table-edge">
+											{state.error
+												? "审计记录暂不可用，请重试查询。"
+												: "审计记录尚未加载，请刷新。"}
+										</TableCell>
+									)}
 								</TableRow>
 							)}
 						</TableBody>
