@@ -25,16 +25,6 @@
 
 .octo-chart-tip {
 	gap: var(--basalt-space-sm);
-	max-inline-size: var(--basalt-space-60);
-	min-inline-size: var(--basalt-space-36);
-	padding: var(--basalt-space-default);
-	border: 1px solid hsl(var(--basalt-border) / 0.55);
-	border-radius: var(--basalt-radius-md);
-	background: hsl(var(--basalt-popover));
-	box-shadow:
-		0 12px 28px -8px rgb(0 0 0 / 0.28),
-		0 4px 10px -4px rgb(0 0 0 / 0.16);
-	color: hsl(var(--basalt-popover-foreground));
 }
 
 .octo-donut {
@@ -110,13 +100,8 @@
 	inline-size: 100%;
 	block-size: auto;
 	padding: var(--basalt-space-1) var(--basalt-space-2);
-	border-radius: var(--basalt-radius-md);
 	font-weight: 400;
 	text-align: start;
-}
-
-.octo-rank-row:hover {
-	background: hsl(var(--basalt-muted) / 0.6);
 }
 
 .octo-rank-main {

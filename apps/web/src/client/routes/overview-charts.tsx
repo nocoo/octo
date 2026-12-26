@@ -3,6 +3,7 @@ import {
 	BAR_RADIUS,
 	ChartFrame,
 	ChartLegend,
+	ChartTooltip,
 	ChartTooltipRow,
 	cartesianAxisProps,
 	chartTooltipProps,
@@ -55,12 +56,14 @@ function dayLabel(value: string | number): string {
 
 function ChartTip({ title, children }: { title: ReactNode; children: ReactNode }) {
 	return (
-		<Grid columns={1} className="octo-chart-tip">
-			<Text as="strong" size="sm">
-				{title}
-			</Text>
-			{children}
-		</Grid>
+		<ChartTooltip>
+			<Grid columns={1} className="octo-chart-tip">
+				<Text as="strong" size="sm">
+					{title}
+				</Text>
+				{children}
+			</Grid>
+		</ChartTooltip>
 	);
 }
 

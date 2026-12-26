@@ -320,7 +320,12 @@ export function MemoriesPage() {
 			) : (
 				state.items.length > 0 && (
 					<LayerCard padding="none" className="octo-table-card">
-						<ScrollArea className="octo-table-scroll" orientation="both" aria-label="可滚动的记忆">
+						<ScrollArea
+							className="octo-table-scroll"
+							viewportClassName="md:min-h-0 md:shrink"
+							orientation="both"
+							aria-label="可滚动的记忆"
+						>
 							<Table className="octo-table octo-memory-table" aria-label="记忆">
 								<TableHeader>
 									<TableRow>
@@ -988,7 +993,7 @@ export function EditorPage() {
 								</Label>
 							}
 						>
-							<LayerCard>
+							<LayerCard className="flex-1">
 								<LayerCard.Body>
 									<Textarea
 										required
@@ -1018,7 +1023,7 @@ export function EditorPage() {
 							</LayerCard>
 						</SectionRule>
 						<SectionRule variant="heading" title="实时预览">
-							<LayerCard>
+							<LayerCard className="flex-1">
 								<LayerCard.Body>
 									<Markdown
 										source={draft.body}

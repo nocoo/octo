@@ -348,7 +348,6 @@ export function AppShell() {
 						requestAnimationFrame(() => paletteOpener.current?.focus());
 					}
 				}}
-				className="octo-command-dialog"
 			>
 				<CommandInput
 					aria-label="搜索页面或记忆"

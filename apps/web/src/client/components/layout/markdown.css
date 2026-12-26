@@ -203,9 +203,6 @@
 	flex-direction: column;
 	min-inline-size: 0;
 }
-.octo-memory-editor > section > [data-basalt-surface] {
-	flex: 1;
-}
 .octo-memory-conflict-grid pre {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;

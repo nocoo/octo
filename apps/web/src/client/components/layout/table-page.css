@@ -28,9 +28,11 @@
 		min-block-size: var(--basalt-space-40);
 	}
 
-	.octo-island .octo-table-card--data > div:has(> .basalt-focus-frame),
-	.octo-island .octo-table-card--data > div > .basalt-focus-frame,
-	.octo-island .octo-table-card--data > div > .basalt-focus-frame > [role="region"] {
+	/* Structurally required: Basalt 3.10 DataTable has no wrapperClassName/fillHeight prop, so
+	   desktop internal-scroll cards chain flex sizing down to its ARIA role="region" scroller. */
+	.octo-island .octo-table-card--data > div:has(> div > [role="region"]),
+	.octo-island .octo-table-card--data > div > div:has(> [role="region"]),
+	.octo-island .octo-table-card--data > div > div > [role="region"] {
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -42,11 +44,6 @@
 		flex: 1;
 		min-block-size: 0;
 		min-inline-size: 0;
-	}
-
-	.octo-island .octo-table-scroll > [data-slot="scroll-area-viewport"] {
-		min-block-size: 0;
-		flex-shrink: 1;
 	}
 
 	.octo-table-card > .octo-table-scroll table > thead {

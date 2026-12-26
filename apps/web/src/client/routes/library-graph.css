@@ -7,9 +7,6 @@
 .octo-graph-canvas {
 	position: absolute;
 	inset: 0;
-	overflow: hidden;
-	border-radius: var(--basalt-radius-card);
-	background-color: hsl(var(--basalt-secondary));
 }
 
 .octo-graph-tools {
@@ -17,16 +14,10 @@
 	inset-block-start: var(--basalt-space-layout);
 	inset-inline: 0;
 	margin-inline: auto;
-	width: fit-content;
-	border: var(--basalt-border-width) solid hsl(var(--basalt-border));
-	border-radius: var(--basalt-radius-full);
-	background: hsl(var(--basalt-popover));
-	padding: var(--basalt-space-0_5);
 }
 
 .octo-graph-panel {
 	position: absolute;
-	background: hsl(var(--basalt-popover));
 }
 
 .octo-graph-panel--directory {

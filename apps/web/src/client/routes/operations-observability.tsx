@@ -604,6 +604,7 @@ export function AuditPage() {
 					ref={viewport}
 					orientation="both"
 					className="octo-table-scroll"
+					viewportClassName="md:min-h-0 md:shrink"
 					tabIndex={0}
 					aria-label="可滚动的审计记录"
 					onScroll={(event) => {
