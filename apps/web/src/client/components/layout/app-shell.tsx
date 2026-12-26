@@ -8,6 +8,7 @@ import {
 	CommandList,
 	CommandPalette,
 	ContentIsland,
+	Kbd,
 	LayerCard,
 	Link,
 	Sidebar,
@@ -400,7 +401,7 @@ export function AppShell() {
 						打开
 					</span>
 					<span>
-						<kbd>Esc</kbd>关闭
+						<Kbd>Esc</Kbd>关闭
 					</span>
 				</Grid>
 			</CommandPalette>

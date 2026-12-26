@@ -154,33 +154,34 @@ export function KeyForm({
 					gap="sm"
 					style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))" }}
 				>
-					<Field label="角色模板" htmlFor={`${id}-role`} required error={fieldErrors.role ?? null}>
-						<Select
-							value={role}
-							disabled={pending}
-							onValueChange={(value) => {
-								const next = value as KeyRole;
-								setRole(next);
-								setPermissions(rolePermissions(next));
-								onClearErrors();
-							}}
+					<Select
+						value={role}
+						disabled={pending}
+						onValueChange={(value) => {
+							const next = value as KeyRole;
+							setRole(next);
+							setPermissions(rolePermissions(next));
+							onClearErrors();
+						}}
+					>
+						<Field
+							label="角色模板"
+							htmlFor={`${id}-role`}
+							required
+							error={fieldErrors.role ?? null}
 						>
-							<SelectTrigger
-								id={`${id}-role`}
-								aria-invalid={Boolean(fieldErrors.role)}
-								aria-describedby={fieldErrors.role ? `${id}-role-error` : undefined}
-							>
+							<SelectTrigger id={`${id}-role`}>
 								<SelectValue>{roleLabels[role]}</SelectValue>
 							</SelectTrigger>
-							<SelectContent>
-								{roles.map((value) => (
-									<SelectItem key={value} value={value}>
-										{roleLabels[value]}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</Field>
+						</Field>
+						<SelectContent>
+							{roles.map((value) => (
+								<SelectItem key={value} value={value}>
+									{roleLabels[value]}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 					<Field
 						label="到期时间"
 						hint="本地时间；留空表示永不过期。"
@@ -252,35 +253,31 @@ export function KeyForm({
 								))}
 							</Grid>
 						</Checkbox.Group>
-						<Field
-							label="空间范围"
-							htmlFor={`${id}-scope`}
-							required
-							error={fieldErrors.scope ?? null}
+						<Select
+							value={permissions.scope}
+							onValueChange={(scope) => {
+								setPermissions({ ...permissions, scope: scope as KeyPermissions["scope"] });
+								onClearFieldError("scope");
+								onClearFieldError("space_ids");
+							}}
+							disabled={pending}
 						>
-							<Select
-								value={permissions.scope}
-								onValueChange={(scope) => {
-									setPermissions({ ...permissions, scope: scope as KeyPermissions["scope"] });
-									onClearFieldError("scope");
-									onClearFieldError("space_ids");
-								}}
-								disabled={pending}
+							<Field
+								label="空间范围"
+								htmlFor={`${id}-scope`}
+								required
+								error={fieldErrors.scope ?? null}
 							>
-								<SelectTrigger
-									id={`${id}-scope`}
-									aria-invalid={Boolean(fieldErrors.scope)}
-									aria-describedby={fieldErrors.scope ? `${id}-scope-error` : undefined}
-								>
+								<SelectTrigger id={`${id}-scope`}>
 									<SelectValue>{scopeLabels[permissions.scope]}</SelectValue>
 								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="spaces">指定空间</SelectItem>
-									<SelectItem value="own">自有空间</SelectItem>
-									<SelectItem value="all">全部空间</SelectItem>
-								</SelectContent>
-							</Select>
-						</Field>
+							</Field>
+							<SelectContent>
+								<SelectItem value="spaces">指定空间</SelectItem>
+								<SelectItem value="own">自有空间</SelectItem>
+								<SelectItem value="all">全部空间</SelectItem>
+							</SelectContent>
+						</Select>
 					</>
 				) : (
 					<p className="text-basalt-sm text-basalt-muted-foreground">

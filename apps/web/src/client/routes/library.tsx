@@ -362,22 +362,22 @@ export function TagsPage() {
 									/>
 								</Field>
 							) : (
-								<Field label="合并到" htmlFor="tag-target" required>
-									<Select value={target} onValueChange={setTarget} disabled={state.busy}>
+								<Select value={target} onValueChange={setTarget} disabled={state.busy}>
+									<Field label="合并到" htmlFor="tag-target" required>
 										<SelectTrigger id="tag-target">
 											<SelectValue placeholder="选择已有标签" />
 										</SelectTrigger>
-										<SelectContent>
-											{state.tags
-												.filter((tag) => tag.name !== source?.name)
-												.map((tag) => (
-													<SelectItem key={tag.id} value={tag.name}>
-														{tag.display_name} ({tag.use_count})
-													</SelectItem>
-												))}
-										</SelectContent>
-									</Select>
-								</Field>
+									</Field>
+									<SelectContent>
+										{state.tags
+											.filter((tag) => tag.name !== source?.name)
+											.map((tag) => (
+												<SelectItem key={tag.id} value={tag.name}>
+													{tag.display_name} ({tag.use_count})
+												</SelectItem>
+											))}
+									</SelectContent>
+								</Select>
 							)}
 							<p role="status">
 								影响 {source?.use_count ?? 0} 条记忆。{" "}
