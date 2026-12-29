@@ -45,6 +45,7 @@ export function createApp(): Hono<{
 	Variables: AppVars;
 }> {
 	const app = new Hono<{ Bindings: Env; Variables: AppVars }>();
+	app.get("/api/live", (c) => liveResponse(c.env, c.req.raw));
 	app.use("*", async (c, next) => {
 		const requestId = newRequestId(c.req.raw);
 		c.set("requestId", requestId);
@@ -79,7 +80,6 @@ export function createApp(): Hono<{
 		}
 		return c.env.ASSETS.fetch(c.req.raw);
 	});
-	app.get("/api/live", (c) => liveResponse(c.env));
 	app.route("/mcp", mcpRoutes());
 	app.use("/api/v1/*", postCommitMiddleware(runDerivedTasks));
 	app.use("/api/admin/*", postCommitMiddleware(runDerivedTasks));
@@ -122,6 +122,9 @@ export function createApp(): Hono<{
 const productionApp = createApp();
 export const worker = {
 	fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
+		if (request.method === "GET" && new URL(request.url).pathname === "/api/live") {
+			return liveResponse(env, request);
+		}
 		return productionApp.fetch(request, env, ctx);
 	},
 	scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): void {

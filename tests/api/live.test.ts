@@ -20,7 +20,10 @@ describe("GET /api/live", () => {
 		expect(body.version).toBeTruthy();
 		expect(body.git_sha).toBe("unknown");
 		expect(body.build_time).toBe("unknown");
+		expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
 		expect(res.headers.get("cache-control")).toBe("no-store");
+		expect(res.headers.get("x-robots-tag")).toBe("noindex");
+		expect(res.headers.get("x-content-type-options")).toBe("nosniff");
 		expect(res.headers.get("X-Octo-Version")).toBe(body.version);
 		expect(res.headers.get("X-Request-Id")).toBeTruthy();
 	});

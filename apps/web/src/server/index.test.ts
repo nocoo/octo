@@ -8,7 +8,7 @@ import { ApiError } from "./lib/errors";
 function env(connected = true): Env {
 	const stmt = {
 		bind: () => stmt,
-		first: async () => (connected ? { n: 1, value: "test" } : { n: 0 }),
+		first: async () => (connected ? { ok: 1, value: "test" } : { ok: 0 }),
 		run: async () => ({ success: true }),
 	};
 	return {
@@ -164,13 +164,20 @@ describe("worker", () => {
 		expect(res.status).toBe(401);
 	});
 
-	it("delegates fetch to the app", async () => {
+	it("short-circuits /api/live before audit middleware without writing to audit_log", async () => {
+		const { db, sqlite } = sqliteD1();
+		const waitUntil = vi.fn();
 		const res = await worker.fetch(
 			new Request("http://octo.local/api/live"),
-			env(),
-			{} as ExecutionContext,
+			{ ...env(), DB: db },
+			{ waitUntil } as unknown as ExecutionContext,
 		);
 		expect(res.status).toBe(200);
+		expect(res.headers.get("x-robots-tag")).toBe("noindex");
+		expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+		expect(waitUntil).not.toHaveBeenCalled();
+		expect(sqlite.prepare("SELECT COUNT(*) AS c FROM audit_log").get()).toEqual({ c: 0 });
+		sqlite.close();
 	});
 
 	it("schedules idempotency, usage and derived tasks", async () => {

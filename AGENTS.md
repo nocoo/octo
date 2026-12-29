@@ -31,7 +31,7 @@ Docs: [README](README.md) · [Design](docs/README.md) · [Data](docs/02-data-mod
 - Dashboard uses only `@nocoo/basalt` controls (pinned in `apps/web/package.json`) and MVVM with sole `fetch` in `apps/web/src/client/lib/api.ts`.
 - Store timestamps UTC; format only via `formatTimestamp` (`apps/web/src/client/lib/format.ts`, `YYYY-MM-DD，HH:mm`, no zone); usage ranges stay UTC days.
 - Dashboard layout: single-row `PageHeader` (no `description`/`filters`), 34px controls, internal-scroll tables, no toolbar `Field` or single `SectionRule`.
-- `main` push (`workflow_dispatch` `deploy=true`) deploys via `pipeline.yml` (`deploy-cli: cf`, `B1` `apps/web/.cloudflare/output`, D1 UUID migrations, `/api/live` verify); Mac deploy emergency-only.
+- `main` push (`workflow_dispatch` `deploy=true`) deploys via `pipeline.yml` (`deploy-cli: cf`, `B1` `apps/web/.cloudflare/output`, D1 UUID migrations, `/api/live` verify); Mac deploy emergency-only. For `/api/live` and monitoring setup, use `system1-live`.
 - Manual releases (`package.json` `X.Y.Z`, tags `vX.Y.Z`, `CHANGELOG.md`) require explicit approval or bot need (see Dev doc §5).
 
 ## Quality Exceptions
