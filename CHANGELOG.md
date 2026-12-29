@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.8 — 2026-12-29
+
+### Performance
+
+- Short-circuit `GET /api/live` in `worker.fetch` before `auditMiddleware` and Hono middleware so liveness probes no longer write rows to `audit_log` or hash IPs in D1.
+
+### Changed
+
+- Align `/api/live` with `system1-live` B2: enforce a shared 2,000 ms deadline (`SELECT 1 AS ok`), explicit missing-`DB` `503` with `status: "down"` and `checks.db`, `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, and structured `console.error` only on failure.
+- Include `@nocoo/basalt` `^3.10.0` UI refinements and `nocoo/base-ci` `v2026.29` / security dependency updates since `0.8.7`.
+
 ## 0.8.7 — 2026-12-20
 
 ### Changed
