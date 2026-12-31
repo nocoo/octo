@@ -37,19 +37,19 @@
 		"gate:security": "bun run scripts/gate-security.ts"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "2.2.0",
+		"@cloudflare/vite-plugin": "2.2.3",
 		"@cloudflare/workers-types": "5.20261217.1",
 		"@playwright/test": "1.66.1",
 		"@tailwindcss/vite": "^4.1.0",
 		"@types/bun": "1.5.0",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.2.0",
-		"cf": "1.2.0",
-		"miniflare": "5.20261216.0",
-		"oxc-parser": "0.163.0",
+		"cf": "1.4.0",
+		"miniflare": "5.20261217.1",
+		"oxc-parser": "0.165.1",
 		"tailwindcss": "^4.1.0",
 		"undici": "8.14.1",
-		"vite": "8.4.4"
+		"vite": "8.4.6"
 	},
 	"overrides": {
 		"@hono/node-server": "2.1.8",
@@ -60,7 +60,7 @@
 		"qs": "6.16.1",
 		"undici": "8.14.1",
 		"sharp": "0.35.5",
-		"ws": "8.23.0"
+		"ws": "8.23.4"
 	},
 	"workspaces": [
 		"apps/*"
