@@ -241,7 +241,7 @@ export function KeyForm({
 								</span>
 							</Checkbox.Legend>
 							<Grid
-								columns={4}
+								columns={{ base: 2, sm: 4 }}
 								gap="sm"
 								className="ops-key-permissions"
 								style={{ alignItems: "center" }}

@@ -226,7 +226,13 @@ export function TrashPage() {
 					<Grid
 						columns={1}
 						gap="sm"
-						style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}
+						style={{
+							display: "flex",
+							flexWrap: "wrap",
+							alignItems: "center",
+							minInlineSize: 0,
+							maxInlineSize: "100%",
+						}}
 					>
 						<Input
 							id="trash-query"
@@ -433,7 +439,7 @@ export function TrashPage() {
 							<Text className="text-basalt-sm text-basalt-muted-foreground" role="status">
 								共 {formatNumber(state.total)} 条记忆 · 第 {state.page} 页 · 每页 25 条
 							</Text>
-							<Grid columns={1} gap="sm" style={{ display: "flex" }}>
+							<Grid columns={1} gap="sm" style={{ display: "flex", flexWrap: "wrap" }}>
 								<Button
 									size="sm"
 									variant="outline"

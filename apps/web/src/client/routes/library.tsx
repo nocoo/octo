@@ -739,7 +739,7 @@ export function GraphPage() {
 							onChange={(value) => setParams(updateLibraryUrl(params, "space", value))}
 						/>
 						<Input
-							className="w-basalt-20"
+							className="w-basalt-20 max-w-full"
 							aria-label="节点上限"
 							title="节点上限（10–500）"
 							type="number"

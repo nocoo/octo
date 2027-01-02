@@ -213,12 +213,14 @@ export function UsagePage() {
 									>
 										<Grid columns={1} gap="sm" className="ops-filter-fields">
 											<Grid
-												columns={2}
+												columns={1}
 												gap="sm"
 												className="ops-date-range"
 												role="group"
 												aria-label="日期范围"
-												style={{ gridTemplateColumns: "repeat(2, minmax(0, 16ch))" }}
+												style={{
+													gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
+												}}
 											>
 												<Field label="开始日期">
 													<Input
@@ -480,12 +482,14 @@ export function AuditPage() {
 									>
 										<Grid columns={1} gap="sm" className="ops-filter-fields">
 											<Grid
-												columns={2}
+												columns={1}
 												gap="sm"
 												className="ops-date-range"
 												role="group"
 												aria-label="日期范围"
-												style={{ gridTemplateColumns: "repeat(2, minmax(0, 16ch))" }}
+												style={{
+													gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
+												}}
 											>
 												<Field label="开始日期">
 													<Input

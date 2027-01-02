@@ -26,7 +26,7 @@ function PageBackButton() {
 				else void navigate(target, { replace: true });
 			}}
 		>
-			<ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+			<ArrowLeft aria-hidden="true" />
 		</Button>
 	);
 }
@@ -65,6 +65,8 @@ export function PageHeader({ actions, ...props }: PageHeaderProps) {
 						alignItems: "center",
 						gap: "var(--basalt-space-sm)",
 						marginInlineStart: "auto",
+						minInlineSize: 0,
+						maxInlineSize: "100%",
 					}}
 				>
 					{actions}

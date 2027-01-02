@@ -4,6 +4,7 @@ import { Grid } from "@nocoo/basalt/components/grid";
 import { SectionRule } from "@nocoo/basalt/components/section-rule";
 import {
 	Sheet,
+	SheetBody,
 	SheetContent,
 	SheetDescription,
 	SheetHeader,
@@ -21,7 +22,7 @@ import {
 	RefreshCw,
 	TrendingUp,
 } from "@nocoo/basalt/icons";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { BarSeriesChart } from "../components/bar-series-chart";
 import { PageHeader } from "../components/layout/page-header";
@@ -72,7 +73,13 @@ function botMeta(row: BotRow): string {
 		.join(" · ");
 }
 
-function BotsPanel({ rows, onSelect }: { rows: BotRow[]; onSelect: (id: string) => void }) {
+function BotsPanel({
+	rows,
+	onSelect,
+}: {
+	rows: BotRow[];
+	onSelect: (id: string, opener: HTMLButtonElement) => void;
+}) {
 	if (!rows.length)
 		return <p className="text-basalt-sm text-basalt-muted-foreground">所选区间内没有 Bot 活动。</p>;
 	return (
@@ -83,7 +90,7 @@ function BotsPanel({ rows, onSelect }: { rows: BotRow[]; onSelect: (id: string) 
 						variant="ghost"
 						className="octo-rank-row"
 						aria-label={`查看 ${row.name} 详情`}
-						onClick={() => onSelect(row.id)}
+						onClick={(event) => onSelect(row.id, event.currentTarget)}
 					>
 						<span className="octo-rank-main">
 							<span className="octo-rank-label" title={row.name}>
@@ -109,7 +116,13 @@ function BotsPanel({ rows, onSelect }: { rows: BotRow[]; onSelect: (id: string) 
 	);
 }
 
-function SpacesPanel({ rows, onSelect }: { rows: SpaceRow[]; onSelect: (id: string) => void }) {
+function SpacesPanel({
+	rows,
+	onSelect,
+}: {
+	rows: SpaceRow[];
+	onSelect: (id: string, opener: HTMLButtonElement) => void;
+}) {
 	if (!rows.length)
 		return <p className="text-basalt-sm text-basalt-muted-foreground">还没有空间数据。</p>;
 	return (
@@ -120,7 +133,7 @@ function SpacesPanel({ rows, onSelect }: { rows: SpaceRow[]; onSelect: (id: stri
 						variant="ghost"
 						className="octo-rank-row"
 						aria-label={`查看 ${row.name} 详情`}
-						onClick={() => onSelect(row.id)}
+						onClick={(event) => onSelect(row.id, event.currentTarget)}
 					>
 						<span className="octo-rank-main">
 							<span className="octo-rank-label" title={row.name}>
@@ -176,77 +189,105 @@ function DetailStats({ items }: { items: { label: string; value: string }[] }) {
 	);
 }
 
-function BotSheet({ detail, onClose }: { detail: BotDetail; onClose: () => void }) {
-	const bot = detail.bot;
+function BotSheet({
+	detail,
+	onClose,
+	onCloseAutoFocus,
+}: {
+	detail: BotDetail | null;
+	onClose: () => void;
+	onCloseAutoFocus?: (event: Event) => void;
+}) {
+	const bot = detail?.bot;
 	return (
-		<Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<SheetContent side="right">
+		<Sheet open={Boolean(detail)} onOpenChange={(open) => (open ? undefined : onClose())}>
+			<SheetContent side="right" closeLabel="关闭详情" onCloseAutoFocus={onCloseAutoFocus}>
 				<SheetHeader>
 					<SheetTitle>{bot?.name ?? "Bot 详情"}</SheetTitle>
 					<SheetDescription>
 						{bot?.revoked ? "该密钥已吊销，仅展示历史数据。" : "所选区间内的操作与调用明细。"}
 					</SheetDescription>
 				</SheetHeader>
-				<Grid columns={1} gap="md">
-					<DetailStats
-						items={[
-							{ label: "记忆操作", value: formatNumber(detail.totals.ops) },
-							{ label: "接口调用", value: formatNumber(detail.totals.calls) },
-							{ label: "写入请求", value: formatNumber(detail.totals.writes) },
-							{ label: "错误率", value: formatPercent(detail.totals.errorRate, 1) },
-						]}
-					/>
-					<OperationTrendChart rows={detail.series} />
-					<dl className="octo-detail-list" aria-label="Bot 操作的空间">
-						{detail.spaces.length ? (
-							detail.spaces.map((space) => (
-								<DetailRow
-									key={space.id}
-									label={space.name}
-									value={`${formatNumber(space.ops)} 次 · ${formatNumber(space.memories)} 条记忆`}
-								/>
-							))
-						) : (
-							<DetailRow label="没有记忆操作" value="仅接口调用" />
-						)}
-					</dl>
-				</Grid>
+				{detail ? (
+					<SheetBody>
+						<Grid columns={1} gap="md">
+							<DetailStats
+								items={[
+									{ label: "记忆操作", value: formatNumber(detail.totals.ops) },
+									{ label: "接口调用", value: formatNumber(detail.totals.calls) },
+									{ label: "写入请求", value: formatNumber(detail.totals.writes) },
+									{ label: "错误率", value: formatPercent(detail.totals.errorRate, 1) },
+								]}
+							/>
+							<OperationTrendChart rows={detail.series} />
+							<dl className="octo-detail-list" aria-label="Bot 操作的空间">
+								{detail.spaces.length ? (
+									detail.spaces.map((space) => (
+										<DetailRow
+											key={space.id}
+											label={space.name}
+											value={`${formatNumber(space.ops)} 次 · ${formatNumber(space.memories)} 条记忆`}
+										/>
+									))
+								) : (
+									<DetailRow label="没有记忆操作" value="仅接口调用" />
+								)}
+							</dl>
+						</Grid>
+					</SheetBody>
+				) : null}
 			</SheetContent>
 		</Sheet>
 	);
 }
 
-function SpaceSheet({ detail, onClose }: { detail: SpaceDetail; onClose: () => void }) {
+function SpaceSheet({
+	detail,
+	onClose,
+	onCloseAutoFocus,
+}: {
+	detail: SpaceDetail | null;
+	onClose: () => void;
+	onCloseAutoFocus?: (event: Event) => void;
+}) {
 	return (
-		<Sheet open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<SheetContent side="right">
+		<Sheet open={Boolean(detail)} onOpenChange={(open) => (open ? undefined : onClose())}>
+			<SheetContent side="right" closeLabel="关闭详情" onCloseAutoFocus={onCloseAutoFocus}>
 				<SheetHeader>
-					<SheetTitle>{detail.space?.name ?? "空间详情"}</SheetTitle>
-					<SheetDescription>{detail.space?.slug ?? ""}</SheetDescription>
+					<SheetTitle>{detail?.space?.name ?? "空间详情"}</SheetTitle>
+					<SheetDescription>{detail?.space?.slug ?? ""}</SheetDescription>
 				</SheetHeader>
-				<Grid columns={1} gap="md">
-					<DetailStats
-						items={[
-							{ label: "有效记忆", value: formatNumber(detail.totals.memories) },
-							{ label: "回收站", value: formatNumber(detail.totals.trash) },
-							{ label: "区间操作", value: formatNumber(detail.totals.ops) },
-							{ label: "区间净增", value: signed(detail.totals.net) },
-						]}
-					/>
-					<OperationTrendChart rows={detail.series} />
-					{detail.types.length ? (
-						<OverviewDonut
-							data={detail.types}
-							ariaLabel="该空间的记忆类型分布"
-							summary={<span className="sr-only">该空间内有效记忆按类型分布。</span>}
-						/>
-					) : null}
-					<dl className="octo-detail-list" aria-label="该空间的操作者">
-						{detail.bots.map((bot) => (
-							<DetailRow key={bot.id} label={bot.name} value={`${formatNumber(bot.ops)} 次操作`} />
-						))}
-					</dl>
-				</Grid>
+				{detail ? (
+					<SheetBody>
+						<Grid columns={1} gap="md">
+							<DetailStats
+								items={[
+									{ label: "有效记忆", value: formatNumber(detail.totals.memories) },
+									{ label: "回收站", value: formatNumber(detail.totals.trash) },
+									{ label: "区间操作", value: formatNumber(detail.totals.ops) },
+									{ label: "区间净增", value: signed(detail.totals.net) },
+								]}
+							/>
+							<OperationTrendChart rows={detail.series} />
+							{detail.types.length ? (
+								<OverviewDonut
+									data={detail.types}
+									ariaLabel="该空间的记忆类型分布"
+									summary={<span className="sr-only">该空间内有效记忆按类型分布。</span>}
+								/>
+							) : null}
+							<dl className="octo-detail-list" aria-label="该空间的操作者">
+								{detail.bots.map((bot) => (
+									<DetailRow
+										key={bot.id}
+										label={bot.name}
+										value={`${formatNumber(bot.ops)} 次操作`}
+									/>
+								))}
+							</dl>
+						</Grid>
+					</SheetBody>
+				) : null}
 			</SheetContent>
 		</Sheet>
 	);
@@ -256,6 +297,7 @@ export function OverviewPage() {
 	const model = useMemo(() => new OverviewModel(), []);
 	const state = useModel(model);
 	const [params, setParams] = useSearchParams();
+	const detailOpener = useRef<HTMLButtonElement | null>(null);
 	const range = parseOverviewRange(params);
 	const botId = params.get("bot");
 	const spaceId = params.get("space");
@@ -270,7 +312,8 @@ export function OverviewPage() {
 		else next.set(key, value);
 		setParams(next, { replace: true });
 	};
-	const select = (kind: "bot" | "space", id: string) => {
+	const select = (kind: "bot" | "space", id: string, opener: HTMLButtonElement) => {
+		detailOpener.current = opener;
 		const next = new URLSearchParams(params);
 		next.delete(kind === "bot" ? "space" : "bot");
 		next.set(kind, id);
@@ -281,6 +324,12 @@ export function OverviewPage() {
 		next.delete("bot");
 		next.delete("space");
 		setParams(next, { replace: true });
+	};
+	const restoreDetailFocus = (event: Event) => {
+		if (detailOpener.current?.isConnected) {
+			event.preventDefault();
+			detailOpener.current.focus();
+		}
 	};
 	const bots = data ? topBots(data) : [];
 	const spaces = data ? topSpaces(data) : [];
@@ -553,7 +602,7 @@ export function OverviewPage() {
 									<TagBadge name={`${bots.length} 个`} color="info" size="sm" />
 								</LayerCard.Header>
 								<LayerCard.Body>
-									<BotsPanel rows={bots} onSelect={(id) => select("bot", id)} />
+									<BotsPanel rows={bots} onSelect={(id, opener) => select("bot", id, opener)} />
 								</LayerCard.Body>
 							</LayerCard>
 							<LayerCard>
@@ -564,15 +613,22 @@ export function OverviewPage() {
 									<TagBadge name={`${spaces.length} 个`} color="success" size="sm" />
 								</LayerCard.Header>
 								<LayerCard.Body>
-									<SpacesPanel rows={spaces} onSelect={(id) => select("space", id)} />
+									<SpacesPanel
+										rows={spaces}
+										onSelect={(id, opener) => select("space", id, opener)}
+									/>
 								</LayerCard.Body>
 							</LayerCard>
 						</Grid>
 					</SectionRule>
 				</>
 			) : null}
-			{detailBot ? <BotSheet detail={detailBot} onClose={closeDetail} /> : null}
-			{detailSpace ? <SpaceSheet detail={detailSpace} onClose={closeDetail} /> : null}
+			<BotSheet detail={detailBot} onClose={closeDetail} onCloseAutoFocus={restoreDetailFocus} />
+			<SpaceSheet
+				detail={detailSpace}
+				onClose={closeDetail}
+				onCloseAutoFocus={restoreDetailFocus}
+			/>
 		</Grid>
 	);
 }

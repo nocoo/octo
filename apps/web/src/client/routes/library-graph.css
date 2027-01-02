@@ -1,6 +1,7 @@
 .octo-graph-stage {
 	position: relative;
 	isolation: isolate;
+	min-inline-size: 0;
 	min-block-size: var(--basalt-space-96);
 }
 
@@ -14,6 +15,8 @@
 	inset-block-start: var(--basalt-space-layout);
 	inset-inline: 0;
 	margin-inline: auto;
+	max-inline-size: calc(100% - var(--basalt-space-layout) * 2);
+	overflow-x: auto;
 }
 
 .octo-graph-panel {
@@ -25,6 +28,7 @@
 	inset-inline-start: var(--basalt-space-layout);
 	inline-size: var(--basalt-space-64);
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: minmax(0, 1fr);
 }
 
@@ -34,6 +38,7 @@
 	inset-inline-end: var(--basalt-space-layout);
 	inline-size: var(--basalt-space-72);
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: minmax(0, 1fr);
 }
 
@@ -48,6 +53,7 @@
 .octo-graph-directory,
 .octo-graph-inspector {
 	grid-template-rows: auto minmax(0, 1fr);
+	min-inline-size: 0;
 	min-block-size: 0;
 }
 
@@ -74,8 +80,10 @@
 .octo-graph-directory-body,
 .octo-graph-inspector-body {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto auto minmax(0, 1fr);
 	row-gap: var(--basalt-space-sm);
+	min-inline-size: 0;
 	min-block-size: 0;
 }
 
@@ -97,6 +105,7 @@
 
 .octo-graph-row {
 	inline-size: 100%;
+	min-inline-size: 0;
 	justify-content: flex-start;
 	text-align: start;
 	font-weight: 400;
@@ -167,16 +176,6 @@
 	max-inline-size: var(--basalt-space-72);
 }
 
-.octo-graph-sheet {
-	overflow: hidden;
-}
-
-.octo-graph-sheet > .octo-graph-directory,
-.octo-graph-sheet > .octo-graph-inspector {
-	min-block-size: 0;
-	flex: 1;
-}
-
 @media (width < 1024px) {
 	.octo-graph-panel--directory,
 	.octo-graph-panel--inspector {
@@ -203,6 +202,7 @@
 .octo-graph-page {
 	display: flex;
 	flex-direction: column;
+	min-inline-size: 0;
 	min-block-size: 0;
 }
 
@@ -214,11 +214,7 @@
 	align-content: stretch;
 }
 
-.octo-graph-sheet-scroll {
-	flex: 1;
-	min-block-size: 0;
-}
-
 .octo-graph-tables {
+	min-inline-size: 0;
 	min-block-size: 0;
 }

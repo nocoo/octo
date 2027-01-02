@@ -40,6 +40,7 @@
 
 .octo-donut-legend {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
@@ -86,10 +87,16 @@
 
 .octo-rank {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-inline-size: 0;
 	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
 	list-style: none;
+}
+
+.octo-rank-entry {
+	min-inline-size: 0;
 }
 
 .octo-rank-row {
@@ -98,14 +105,17 @@
 	align-items: center;
 	column-gap: var(--basalt-space-layout-sm);
 	inline-size: 100%;
+	min-inline-size: 0;
 	block-size: auto;
 	padding: var(--basalt-space-sm) var(--basalt-space-lg);
 	font-weight: 400;
 	text-align: start;
+	white-space: normal;
 }
 
 .octo-rank-main {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	min-inline-size: 0;
 }
 
@@ -132,8 +142,15 @@
 	block-size: var(--basalt-space-5);
 }
 
+@media (max-width: 420px) {
+	.octo-rank-spark {
+		inline-size: var(--basalt-space-16);
+	}
+}
+
 .octo-rank-value {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	justify-items: end;
 	font-size: var(--basalt-text-sm);
 	font-variant-numeric: tabular-nums;
@@ -148,11 +165,14 @@
 .octo-detail-stats {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	min-inline-size: 0;
 	gap: var(--basalt-space-sm);
 }
 
 .octo-detail-list {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-inline-size: 0;
 	gap: var(--basalt-space-sm);
 	margin: unset;
 	padding: unset;
