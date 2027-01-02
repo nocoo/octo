@@ -87,7 +87,7 @@ describe("GET /api/v1/me", () => {
 			role: "admin",
 			ops: "r,w,u,d",
 			scope: "all",
-			expiresAt: Date.UTC(2027, 0, 2),
+			expiresAt: Date.UTC(2099, 0, 2),
 		});
 		const res = await createApp().request(
 			"/api/v1/me",
@@ -103,7 +103,7 @@ describe("GET /api/v1/me", () => {
 			scope: "all",
 			own_entries_only: false,
 			auto_own_space: false,
-			expires_at: "2027-01-02T00:00:00.000Z",
+			expires_at: "2099-01-02T00:00:00.000Z",
 		});
 		const listed = await mintApiKey(env.DB, "pepper", {
 			name: "limited",

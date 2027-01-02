@@ -45,8 +45,10 @@
 
 .ops-key-legend {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
+	gap: var(--basalt-space-sm);
 	inline-size: 100%;
 }
 
@@ -62,7 +64,7 @@
 
 .ops-plot {
 	inline-size: 100%;
-	block-size: clamp(14rem, 26vh, 20rem);
+	block-size: clamp(14rem, 26dvh, 20rem);
 }
 
 .ops-audit-table {
@@ -85,6 +87,8 @@
 
 .ops-audit-detail {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-inline-size: 0;
 	justify-items: start;
 	gap: var(--basalt-space-sm);
 }
@@ -96,8 +100,10 @@
 
 .ops-filter-actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	column-gap: var(--basalt-space-sm);
+	row-gap: var(--basalt-space-sm);
 	min-inline-size: 0;
 	border: 0;
 	padding: unset;

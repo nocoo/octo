@@ -229,7 +229,7 @@ export function SearchPage() {
 							value={params.get("mode") ?? "hybrid"}
 							options={["hybrid", "fts", "vector"]}
 							inline
-							className="w-basalt-32"
+							className="w-basalt-32 max-w-full"
 						/>
 						<Button type="submit" form="search-options" loading={state.loading}>
 							<Search aria-hidden="true" />

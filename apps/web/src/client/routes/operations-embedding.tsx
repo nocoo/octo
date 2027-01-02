@@ -168,7 +168,6 @@ export function EmbeddingPage() {
 											)}
 										</p>
 										<Button
-											className="justify-self-start"
 											icon={<Trash2 aria-hidden="true" />}
 											type="button"
 											variant="outline"

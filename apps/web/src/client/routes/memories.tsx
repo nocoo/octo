@@ -6,6 +6,7 @@ import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
+	DialogHeader,
 	DialogTitle,
 	Field,
 	Input,
@@ -14,8 +15,10 @@ import {
 	ScrollArea,
 	SegmentControl,
 	Sheet,
+	SheetBody,
 	SheetContent,
 	SheetDescription,
+	SheetHeader,
 	SheetTitle,
 	SheetTrigger,
 	toast,
@@ -309,7 +312,13 @@ export function MemoriesPage() {
 							<LayerCard.Header className="octo-memory-card-heading">
 								{row(memory, true)}
 							</LayerCard.Header>
-							<LayerCard.Body style={{ display: "grid", gap: "var(--basalt-space-layout)" }}>
+							<LayerCard.Body
+								style={{
+									display: "grid",
+									gridTemplateColumns: "minmax(0, 1fr)",
+									gap: "var(--basalt-space-layout)",
+								}}
+							>
 								<MemoryMetadata memory={memory} />
 								<p className="octo-record-preview octo-muted">{memory.body.slice(0, 180)}</p>
 								<RecordTime value={memory.updated_at} />
@@ -546,26 +555,31 @@ export function MemoryPage() {
 					}
 				/>
 				<SheetContent
+					closeLabel="关闭目录"
 					onCloseAutoFocus={(event) => {
 						const target = tocTarget.current;
 						tocTarget.current = null;
 						if (target && navigateToMarkdownHeading(target)) event.preventDefault();
 					}}
 				>
-					<SheetTitle>本页目录</SheetTitle>
-					<SheetDescription>选择标题，跳转到记忆中的对应章节。</SheetDescription>
-					<MarkdownContents
-						entries={entries}
-						onNavigate={(target) => {
-							tocTarget.current = target;
-							setTocOpen(false);
-							if (isCurrentMarkdownFragment(`#${target}`)) return;
-							navigate(
-								{ pathname: location.pathname, search: location.search, hash: `#${target}` },
-								{ state: location.state },
-							);
-						}}
-					/>
+					<SheetHeader>
+						<SheetTitle>本页目录</SheetTitle>
+						<SheetDescription>选择标题，跳转到记忆中的对应章节。</SheetDescription>
+					</SheetHeader>
+					<SheetBody>
+						<MarkdownContents
+							entries={entries}
+							onNavigate={(target) => {
+								tocTarget.current = target;
+								setTocOpen(false);
+								if (isCurrentMarkdownFragment(`#${target}`)) return;
+								navigate(
+									{ pathname: location.pathname, search: location.search, hash: `#${target}` },
+									{ state: location.state },
+								);
+							}}
+						/>
+					</SheetBody>
 				</SheetContent>
 			</Sheet>
 			{memory && <MemoryMetadata memory={memory} />}
@@ -614,11 +628,18 @@ export function MemoryPage() {
 						<SectionRule variant="heading" title="附件">
 							<LayerCard>
 								{memory.attachments?.length ? (
-									<LayerCard.Body style={{ display: "grid", gap: "var(--basalt-space-layout)" }}>
+									<LayerCard.Body
+										style={{
+											display: "grid",
+											gridTemplateColumns: "minmax(0, 1fr)",
+											gap: "var(--basalt-space-layout)",
+										}}
+									>
 										{(memory.attachments ?? []).map((attachment) => (
 											<Button
 												key={attachment.id}
 												variant="link"
+												className="min-w-0 max-w-full shrink justify-start whitespace-normal"
 												onClick={() => {
 													void model
 														.attachmentUrl(attachment.id)
@@ -706,10 +727,12 @@ function ConflictDialog({
 					}
 				}}
 			>
-				<DialogTitle>解决版本冲突</DialogTitle>
-				<DialogDescription>
-					对比原始版本、未保存的修改和服务器上的最新版本。互不冲突的修改会自动合并；请处理所有冲突字段后再保存。
-				</DialogDescription>
+				<DialogHeader>
+					<DialogTitle>解决版本冲突</DialogTitle>
+					<DialogDescription>
+						对比原始版本、未保存的修改和服务器上的最新版本。互不冲突的修改会自动合并；请处理所有冲突字段后再保存。
+					</DialogDescription>
+				</DialogHeader>
 				{conflict && (
 					<Grid columns={1}>
 						{conflict.fields.map((field) => (
@@ -724,7 +747,13 @@ function ConflictDialog({
 								key={field}
 							>
 								<LayerCard>
-									<LayerCard.Body style={{ display: "grid", gap: "var(--basalt-space-layout)" }}>
+									<LayerCard.Body
+										style={{
+											display: "grid",
+											gridTemplateColumns: "minmax(0, 1fr)",
+											gap: "var(--basalt-space-layout)",
+										}}
+									>
 										<Grid
 											columns={1}
 											className="octo-memory-conflict-grid"
@@ -995,7 +1024,7 @@ export function EditorPage() {
 								</Label>
 							}
 						>
-							<LayerCard className="flex-1">
+							<LayerCard className="min-w-0 flex-1">
 								<LayerCard.Body>
 									<Textarea
 										required
@@ -1025,7 +1054,7 @@ export function EditorPage() {
 							</LayerCard>
 						</SectionRule>
 						<SectionRule variant="heading" title="实时预览">
-							<LayerCard className="flex-1">
+							<LayerCard className="min-w-0 flex-1">
 								<LayerCard.Body>
 									<Markdown
 										source={draft.body}
@@ -1118,7 +1147,7 @@ export function HistoryPage() {
 					<>
 						<Choice
 							inline
-							className="w-basalt-20"
+							className="w-basalt-20 max-w-full"
 							label="起始版本"
 							value={String(from || state.versions[0]?.version || 1)}
 							options={state.versions.map((version) => String(version.version))}
@@ -1131,7 +1160,7 @@ export function HistoryPage() {
 						/>
 						<Choice
 							inline
-							className="w-basalt-20"
+							className="w-basalt-20 max-w-full"
 							label="目标版本"
 							value={String(to || state.current?.version || 1)}
 							options={state.versions.map((version) => String(version.version))}
@@ -1179,7 +1208,13 @@ export function HistoryPage() {
 					}
 				>
 					<LayerCard>
-						<LayerCard.Body style={{ display: "grid", gap: "var(--basalt-space-layout)" }}>
+						<LayerCard.Body
+							style={{
+								display: "grid",
+								gridTemplateColumns: "minmax(0, 1fr)",
+								gap: "var(--basalt-space-layout)",
+							}}
+						>
 							{state.diff.fields
 								.filter((field) => field.field !== "body")
 								.map((field) => (
@@ -1288,7 +1323,13 @@ export function HistoryPage() {
 			)}
 			<SectionRule variant="heading" title="版本快照">
 				<LayerCard>
-					<LayerCard.Body style={{ display: "grid", gap: "var(--basalt-space-layout)" }}>
+					<LayerCard.Body
+						style={{
+							display: "grid",
+							gridTemplateColumns: "minmax(0, 1fr)",
+							gap: "var(--basalt-space-layout)",
+						}}
+					>
 						{[...state.versions].reverse().map((version) => (
 							<Grid
 								columns={1}

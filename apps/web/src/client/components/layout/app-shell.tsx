@@ -46,7 +46,7 @@ import {
 	Tags,
 	Trash2,
 } from "@nocoo/basalt/icons";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { APP_VERSION } from "../../../lib/version";
 import {
@@ -127,7 +127,7 @@ function ShellSidebar({
 		</Avatar>
 	);
 	return (
-		<Sidebar resizable={!drawerDismiss}>
+		<Sidebar className={drawerDismiss ? undefined : "hidden md:flex"} resizable={!drawerDismiss}>
 			<SidebarHeader>
 				<SidebarBrand
 					logo={
@@ -165,14 +165,7 @@ function ShellSidebar({
 										key={item.href}
 										active={active(item.href)}
 										aria-current={active(item.href) ? "page" : undefined}
-										icon={
-											<Icon
-												className="octo-nav-icon"
-												size={18}
-												strokeWidth={1.5}
-												aria-hidden="true"
-											/>
-										}
+										icon={<Icon aria-hidden="true" />}
 										label={item.label}
 										onClick={() => onNavigate(item.href)}
 									/>
@@ -200,23 +193,14 @@ export function AppShell() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const [collapsed, setCollapsed] = useState(false);
-	const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
 	const [drawer, setDrawer] = useState(false);
 	const [palette, setPalette] = useState(false);
 	const [query, setQuery] = useState("");
+	const mobileNavId = useId();
 	const menuButton = useRef<HTMLButtonElement>(null);
 	const paletteOpener = useRef<HTMLElement | null>(null);
 	useEffect(() => {
 		void shellModel.load();
-	}, []);
-	useEffect(() => {
-		const media = matchMedia("(max-width: 767px)");
-		const update = () => {
-			setMobile(media.matches);
-			setDrawer(false);
-		};
-		media.addEventListener("change", update);
-		return () => media.removeEventListener("change", update);
 	}, []);
 	useEffect(() => {
 		document.title = `${pageTitle(location.pathname)} · Octo`;
@@ -260,7 +244,7 @@ export function AppShell() {
 		onNavigate: go,
 	};
 	return (
-		<Frame layout="responsive" className="basalt-ui">
+		<Frame>
 			<AppSkipLink
 				onClick={(event) => {
 					if (!isPlainLinkClick(event)) return;
@@ -270,34 +254,32 @@ export function AppShell() {
 			>
 				跳到主内容
 			</AppSkipLink>
-			{mobile ? (
-				<SidebarDrawer
-					open={drawer}
-					onOpenChange={setDrawer}
-					returnFocusRef={menuButton}
-					title="主导航"
-					description="选择工作台页面"
-				>
-					<ShellSidebar {...sidebarProps} drawerDismiss onDrawerDismiss={() => setDrawer(false)} />
-				</SidebarDrawer>
-			) : (
-				<SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
-					<ShellSidebar {...sidebarProps} />
-				</SidebarProvider>
-			)}
-			<AppMain tabIndex={-1}>
+			<SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
+				<ShellSidebar {...sidebarProps} />
+			</SidebarProvider>
+			<SidebarDrawer
+				id={mobileNavId}
+				open={drawer}
+				onOpenChange={setDrawer}
+				returnFocusRef={menuButton}
+				title="主导航"
+				description="选择工作台页面"
+			>
+				<ShellSidebar {...sidebarProps} drawerDismiss onDrawerDismiss={() => setDrawer(false)} />
+			</SidebarDrawer>
+			<AppMain>
 				<AppHeader
-					breadcrumbs={
-						mobile ? headerCrumbs(location.pathname).slice(-1) : headerCrumbs(location.pathname)
-					}
+					breadcrumbs={headerCrumbs(location.pathname)}
+					breadcrumbsLabel="面包屑导航"
 					leading={
-						mobile ? (
-							<AppHeaderMenuButton
-								ref={menuButton}
-								label="打开导航"
-								onClick={() => setDrawer(true)}
-							/>
-						) : null
+						<AppHeaderMenuButton
+							ref={menuButton}
+							className="md:hidden"
+							aria-expanded={drawer}
+							aria-controls={mobileNavId}
+							label="打开导航"
+							onClick={() => setDrawer(true)}
+						/>
 					}
 					actions={
 						<>

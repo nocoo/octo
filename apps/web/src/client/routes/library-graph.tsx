@@ -5,6 +5,7 @@ import { ScrollArea } from "@nocoo/basalt/components/scroll-area";
 import { Separator } from "@nocoo/basalt/components/separator";
 import {
 	Sheet,
+	SheetBody,
 	SheetContent,
 	SheetDescription,
 	SheetHeader,
@@ -97,6 +98,7 @@ function GraphDirectory({
 	query,
 	kind,
 	selectedId,
+	sheet = false,
 	onQuery,
 	onKind,
 	onSelect,
@@ -106,71 +108,88 @@ function GraphDirectory({
 	query: string;
 	kind: GraphKind | "all";
 	selectedId: string | null;
+	sheet?: boolean;
 	onQuery: (value: string) => void;
 	onKind: (value: GraphKind | "all") => void;
 	onSelect: (id: string) => void;
 }) {
 	const listed = visible.slice(0, directoryLimit);
+	const summary = (
+		<Grid columns={2} className="octo-graph-directory-head">
+			<Grid columns={2} className="octo-graph-directory-title">
+				<span>节点</span>
+				<Badge tone="neutral">{formatNumber(visible.length)}</Badge>
+			</Grid>
+			<span className="text-basalt-sm text-basalt-muted-foreground">共 {formatNumber(total)}</span>
+		</Grid>
+	);
+	const controls = (
+		<>
+			<Input
+				aria-label="搜索节点"
+				placeholder="搜索节点"
+				value={query}
+				onChange={(event) => onQuery(event.target.value)}
+			/>
+			<ToggleGroup
+				type="single"
+				appearance="surface"
+				fullWidth
+				aria-label="节点类型"
+				value={kind}
+				onValueChange={(next) => {
+					if (next) onKind(next as GraphKind | "all");
+				}}
+			>
+				<ToggleGroupItem value="all">全部</ToggleGroupItem>
+				<ToggleGroupItem value="tag">标签</ToggleGroupItem>
+				<ToggleGroupItem value="memory">记忆</ToggleGroupItem>
+			</ToggleGroup>
+		</>
+	);
+	const items = (
+		<Grid columns={1} gap="sm">
+			{listed.map((node) => (
+				<Button
+					key={node.id}
+					variant="ghost"
+					size="sm"
+					className="octo-graph-row"
+					data-selected={node.id === selectedId}
+					aria-pressed={node.id === selectedId}
+					onClick={() => onSelect(node.id)}
+				>
+					<span className="octo-graph-dot" data-kind={node.kind} aria-hidden="true" />
+					<span className="octo-graph-row-label">{node.label}</span>
+					<span className="octo-graph-row-count">{formatNumber(node.degree)}</span>
+				</Button>
+			))}
+			{listed.length === 0 && (
+				<p className="text-basalt-sm text-basalt-muted-foreground">没有匹配的节点。</p>
+			)}
+			{visible.length > listed.length && (
+				<p className="text-basalt-sm text-basalt-muted-foreground">
+					还有 {formatNumber(visible.length - listed.length)} 个节点未列出，使用搜索缩小范围。
+				</p>
+			)}
+		</Grid>
+	);
+	if (sheet) {
+		return (
+			<Grid columns={1} gap="sm">
+				{summary}
+				{controls}
+				{items}
+			</Grid>
+		);
+	}
 	return (
 		<Grid columns={1} className="octo-graph-directory">
-			<LayerCard.Header>
-				<Grid columns={2} className="octo-graph-directory-head">
-					<Grid columns={2} className="octo-graph-directory-title">
-						<span>节点</span>
-						<Badge tone="neutral">{formatNumber(visible.length)}</Badge>
-					</Grid>
-					<span className="text-basalt-sm text-basalt-muted-foreground">
-						共 {formatNumber(total)}
-					</span>
-				</Grid>
-			</LayerCard.Header>
+			<LayerCard.Header>{summary}</LayerCard.Header>
 			<LayerCard.Body className="octo-graph-directory-body">
-				<Input
-					aria-label="搜索节点"
-					placeholder="搜索节点"
-					value={query}
-					onChange={(event) => onQuery(event.target.value)}
-				/>
-				<ToggleGroup
-					type="single"
-					appearance="surface"
-					fullWidth
-					aria-label="节点类型"
-					value={kind}
-					onValueChange={(next) => {
-						if (next) onKind(next as GraphKind | "all");
-					}}
-				>
-					<ToggleGroupItem value="all">全部</ToggleGroupItem>
-					<ToggleGroupItem value="tag">标签</ToggleGroupItem>
-					<ToggleGroupItem value="memory">记忆</ToggleGroupItem>
-				</ToggleGroup>
+				{controls}
 				<ScrollArea className="octo-graph-list" aria-label="节点列表">
-					<Grid columns={1} gap="sm">
-						{listed.map((node) => (
-							<Button
-								key={node.id}
-								variant="ghost"
-								size="sm"
-								className="octo-graph-row"
-								data-selected={node.id === selectedId}
-								aria-pressed={node.id === selectedId}
-								onClick={() => onSelect(node.id)}
-							>
-								<span className="octo-graph-dot" data-kind={node.kind} aria-hidden="true" />
-								<span className="octo-graph-row-label">{node.label}</span>
-								<span className="octo-graph-row-count">{formatNumber(node.degree)}</span>
-							</Button>
-						))}
-						{listed.length === 0 && (
-							<p className="text-basalt-sm text-basalt-muted-foreground">没有匹配的节点。</p>
-						)}
-						{visible.length > listed.length && (
-							<p className="text-basalt-sm text-basalt-muted-foreground">
-								还有 {formatNumber(visible.length - listed.length)} 个节点未列出，使用搜索缩小范围。
-							</p>
-						)}
-					</Grid>
+					{items}
 				</ScrollArea>
 			</LayerCard.Body>
 		</Grid>
@@ -181,15 +200,104 @@ function GraphInspector({
 	selected,
 	neighbors,
 	degrees,
+	sheet = false,
 	onSelect,
 	onClose,
 }: {
 	selected: GraphNode;
 	neighbors: { node: GraphNode; value: number }[];
 	degrees: Map<string, number>;
+	sheet?: boolean;
 	onSelect: (id: string) => void;
 	onClose: () => void;
 }) {
+	const details = (
+		<Grid columns={1} gap="md">
+			{sheet && (
+				<Grid columns={2} className="octo-graph-inspector-head">
+					<TagBadge name={kindLabel[selected.kind]} color={kindColor[selected.kind]} size="sm" />
+					<Button variant="ghost" size="sm" onClick={onClose}>
+						清除选择
+					</Button>
+				</Grid>
+			)}
+			<p className="octo-graph-inspector-title">{selected.label}</p>
+			<DescriptionList columns={1}>
+				<DescriptionList.Item term="类型">{kindLabel[selected.kind]}</DescriptionList.Item>
+				<DescriptionList.Item term="关联">
+					{formatNumber(degrees.get(selected.id) ?? 0)} 条
+				</DescriptionList.Item>
+				{selected.kind === "memory" && selected.space && (
+					<DescriptionList.Item term="空间">
+						<SpaceLink space={selected.space} />
+					</DescriptionList.Item>
+				)}
+				{selected.kind === "tag" && (
+					<DescriptionList.Item term="记忆数">{formatNumber(selected.count)}</DescriptionList.Item>
+				)}
+				{selected.kind === "memory" && selected.time && (
+					<DescriptionList.Item term="时间">
+						<RecordTime value={selected.time} />
+					</DescriptionList.Item>
+				)}
+			</DescriptionList>
+			{selected.kind === "memory" && selected.tags && selected.tags.length > 0 && (
+				<Grid columns={1} gap="sm">
+					<span className="text-basalt-sm text-basalt-muted-foreground">标签</span>
+					<Grid columns={1} className="octo-graph-taglist">
+						{selected.tags.map((tag) => (
+							<span key={tag}>
+								<TagBadge name={tag} size="sm" />
+							</span>
+						))}
+					</Grid>
+				</Grid>
+			)}
+			{selected.href ? (
+				<Button asChild>
+					<Link href={selected.href}>
+						{selected.kind === "tag" ? "查看该标签的记忆" : "打开记忆"}
+					</Link>
+				</Button>
+			) : (
+				<p className="text-basalt-sm text-basalt-muted-foreground">
+					聚合节点。提高节点上限或缩小筛选范围后可以打开单个节点。
+				</p>
+			)}
+			<Separator />
+			<Grid columns={1} gap="sm">
+				<span className="text-basalt-sm text-basalt-muted-foreground">
+					关联节点 · {formatNumber(neighbors.length)}
+				</span>
+				<Grid columns={1} gap="sm">
+					{neighbors.slice(0, 12).map((neighbor) => (
+						<Button
+							key={neighbor.node.id}
+							variant="ghost"
+							size="sm"
+							className="octo-graph-row"
+							onClick={() => onSelect(neighbor.node.id)}
+						>
+							<span className="octo-graph-dot" data-kind={neighbor.node.kind} aria-hidden="true" />
+							<span className="octo-graph-row-label">{neighbor.node.label}</span>
+							<span className="octo-graph-row-count">
+								{formatNumber(degrees.get(neighbor.node.id) ?? 0)}
+							</span>
+						</Button>
+					))}
+					{neighbors.length > 12 && (
+						<p className="text-basalt-sm text-basalt-muted-foreground">
+							另有 {formatNumber(neighbors.length - 12)} 个关联节点。
+						</p>
+					)}
+					{neighbors.length === 0 && (
+						<p className="text-basalt-sm text-basalt-muted-foreground">没有关联节点。</p>
+					)}
+				</Grid>
+			</Grid>
+		</Grid>
+	);
+	if (sheet) return details;
 	return (
 		<Grid columns={1} className="octo-graph-inspector">
 			<LayerCard.Header>
@@ -202,88 +310,7 @@ function GraphInspector({
 			</LayerCard.Header>
 			<LayerCard.Body className="octo-graph-inspector-body">
 				<ScrollArea className="octo-graph-inspector-scroll" aria-label="节点详情">
-					<Grid columns={1} gap="md">
-						<p className="octo-graph-inspector-title">{selected.label}</p>
-						<DescriptionList columns={1}>
-							<DescriptionList.Item term="类型">{kindLabel[selected.kind]}</DescriptionList.Item>
-							<DescriptionList.Item term="关联">
-								{formatNumber(degrees.get(selected.id) ?? 0)} 条
-							</DescriptionList.Item>
-							{selected.kind === "memory" && selected.space && (
-								<DescriptionList.Item term="空间">
-									<SpaceLink space={selected.space} />
-								</DescriptionList.Item>
-							)}
-							{selected.kind === "tag" && (
-								<DescriptionList.Item term="记忆数">
-									{formatNumber(selected.count)}
-								</DescriptionList.Item>
-							)}
-							{selected.kind === "memory" && selected.time && (
-								<DescriptionList.Item term="时间">
-									<RecordTime value={selected.time} />
-								</DescriptionList.Item>
-							)}
-						</DescriptionList>
-						{selected.kind === "memory" && selected.tags && selected.tags.length > 0 && (
-							<Grid columns={1} gap="sm">
-								<span className="text-basalt-sm text-basalt-muted-foreground">标签</span>
-								<Grid columns={1} className="octo-graph-taglist">
-									{selected.tags.map((tag) => (
-										<span key={tag}>
-											<TagBadge name={tag} size="sm" />
-										</span>
-									))}
-								</Grid>
-							</Grid>
-						)}
-						{selected.href ? (
-							<Button asChild>
-								<Link href={selected.href}>
-									{selected.kind === "tag" ? "查看该标签的记忆" : "打开记忆"}
-								</Link>
-							</Button>
-						) : (
-							<p className="text-basalt-sm text-basalt-muted-foreground">
-								聚合节点。提高节点上限或缩小筛选范围后可以打开单个节点。
-							</p>
-						)}
-						<Separator />
-						<Grid columns={1} gap="sm">
-							<span className="text-basalt-sm text-basalt-muted-foreground">
-								关联节点 · {formatNumber(neighbors.length)}
-							</span>
-							<Grid columns={1} gap="sm">
-								{neighbors.slice(0, 12).map((neighbor) => (
-									<Button
-										key={neighbor.node.id}
-										variant="ghost"
-										size="sm"
-										className="octo-graph-row"
-										onClick={() => onSelect(neighbor.node.id)}
-									>
-										<span
-											className="octo-graph-dot"
-											data-kind={neighbor.node.kind}
-											aria-hidden="true"
-										/>
-										<span className="octo-graph-row-label">{neighbor.node.label}</span>
-										<span className="octo-graph-row-count">
-											{formatNumber(degrees.get(neighbor.node.id) ?? 0)}
-										</span>
-									</Button>
-								))}
-								{neighbors.length > 12 && (
-									<p className="text-basalt-sm text-basalt-muted-foreground">
-										另有 {formatNumber(neighbors.length - 12)} 个关联节点。
-									</p>
-								)}
-								{neighbors.length === 0 && (
-									<p className="text-basalt-sm text-basalt-muted-foreground">没有关联节点。</p>
-								)}
-							</Grid>
-						</Grid>
-					</Grid>
+					{details}
 				</ScrollArea>
 			</LayerCard.Body>
 		</Grid>
@@ -301,6 +328,9 @@ export default function LibraryGraphCanvas({ graph }: { graph: LibraryGraph }) {
 	} | null>(null);
 	const fitted = useRef(false);
 	const manual = useRef(false);
+	const directoryButton = useRef<HTMLButtonElement>(null);
+	const tableButton = useRef<HTMLButtonElement>(null);
+	const selectedFromDirectory = useRef(false);
 	const [box, setBox] = useState({ width: 0, height: 0 });
 	const [palette, setPalette] = useState<Palette>(emptyPalette);
 	const [reduced, setReduced] = useState(false);
@@ -684,10 +714,18 @@ export default function LibraryGraphCanvas({ graph }: { graph: LibraryGraph }) {
 				>
 					{frozen ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
 				</Toolbar.Button>
-				<Toolbar.Button aria-label="节点列表" onClick={() => setDirectoryOpen(true)}>
+				<Toolbar.Button
+					ref={directoryButton}
+					aria-label="节点列表"
+					onClick={() => setDirectoryOpen(true)}
+				>
 					<ListTree size={16} aria-hidden="true" />
 				</Toolbar.Button>
-				<Toolbar.Button aria-label="图谱数据表" onClick={() => setTableOpen(true)}>
+				<Toolbar.Button
+					ref={tableButton}
+					aria-label="图谱数据表"
+					onClick={() => setTableOpen(true)}
+				>
 					<Table2 size={16} aria-hidden="true" />
 				</Toolbar.Button>
 			</Toolbar>
@@ -738,59 +776,86 @@ export default function LibraryGraphCanvas({ graph }: { graph: LibraryGraph }) {
 				</Grid>
 			</LayerCard>
 			<Sheet open={directoryOpen} onOpenChange={setDirectoryOpen}>
-				<SheetContent side="left" className="octo-graph-sheet">
+				<SheetContent
+					side="left"
+					closeLabel="关闭节点列表"
+					onCloseAutoFocus={(event) => {
+						const openingDetail = selectedFromDirectory.current;
+						selectedFromDirectory.current = false;
+						if (!openingDetail && directoryButton.current?.isConnected) {
+							event.preventDefault();
+							directoryButton.current.focus();
+						}
+					}}
+				>
 					<SheetHeader>
 						<SheetTitle>节点列表</SheetTitle>
 						<SheetDescription>搜索并按类型筛选节点，选择后回到画布定位。</SheetDescription>
 					</SheetHeader>
-					<GraphDirectory
-						visible={visible}
-						total={ranked.length}
-						query={query}
-						kind={kind}
-						selectedId={selectedId}
-						onQuery={(value) => setParam("find", value)}
-						onKind={(value) => setParam("kind", value === "all" ? "" : value)}
-						onSelect={(id) => {
-							selectNode(id);
-							setDirectoryOpen(false);
-						}}
-					/>
+					<SheetBody aria-label="节点列表">
+						<GraphDirectory
+							visible={visible}
+							total={ranked.length}
+							query={query}
+							kind={kind}
+							selectedId={selectedId}
+							sheet
+							onQuery={(value) => setParam("find", value)}
+							onKind={(value) => setParam("kind", value === "all" ? "" : value)}
+							onSelect={(id) => {
+								selectedFromDirectory.current = compact;
+								selectNode(id);
+								setDirectoryOpen(false);
+							}}
+						/>
+					</SheetBody>
 				</SheetContent>
 			</Sheet>
 			<Sheet open={detailOpen} onOpenChange={setDetailOpen}>
-				<SheetContent side="right" className="octo-graph-sheet">
+				<SheetContent side="right" closeLabel="关闭节点详情">
 					<SheetHeader>
 						<SheetTitle>节点详情</SheetTitle>
 						<SheetDescription>查看所选节点的属性，并跳转到它的关联。</SheetDescription>
 					</SheetHeader>
-					{selected && (
-						<GraphInspector
-							selected={selected}
-							neighbors={neighbors}
-							degrees={degrees}
-							onSelect={selectNode}
-							onClose={() => {
-								clearSelection();
-								setDetailOpen(false);
-							}}
-						/>
-					)}
+					<SheetBody aria-label="节点详情">
+						{selected && (
+							<GraphInspector
+								selected={selected}
+								neighbors={neighbors}
+								degrees={degrees}
+								sheet
+								onSelect={selectNode}
+								onClose={() => {
+									clearSelection();
+									setDetailOpen(false);
+								}}
+							/>
+						)}
+					</SheetBody>
 				</SheetContent>
 			</Sheet>
 			<Sheet open={tableOpen} onOpenChange={setTableOpen}>
-				<SheetContent side="right" className="octo-graph-sheet">
+				<SheetContent
+					side="right"
+					closeLabel="关闭图谱数据表"
+					onCloseAutoFocus={(event) => {
+						if (tableButton.current?.isConnected) {
+							event.preventDefault();
+							tableButton.current.focus();
+						}
+					}}
+				>
 					<SheetHeader>
 						<SheetTitle>图谱数据表</SheetTitle>
 						<SheetDescription>与图谱相同的节点与关系，可在表格中选择节点。</SheetDescription>
 					</SheetHeader>
-					<ScrollArea className="octo-graph-sheet-scroll" aria-label="图谱数据表内容">
+					<SheetBody aria-label="图谱数据表内容">
 						<GraphTables
 							graph={graph}
 							selected={selectedId ? [selectedId] : []}
 							onSelected={(ids) => setParam("node", ids[0] ?? "")}
 						/>
-					</ScrollArea>
+					</SheetBody>
 				</SheetContent>
 			</Sheet>
 		</Grid>
