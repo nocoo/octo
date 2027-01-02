@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.9 — 2027-01-02
+
+### Changed
+
+- Upgrade `@nocoo/basalt` to `^3.10.5` and align `AppShell`, `AppHeader`, `ContentIsland`, and `SidebarDrawer` with CSS-first responsive defaults (`layout="responsive"`, `hidden md:flex` desktop rail, persistent `SidebarDrawer`, `AppHeaderMenuButton className="md:hidden"`).
+- Add light/dark `meta[name="theme-color"]` (`#f2f2f2` / `#131313`) and L0 `html` background fill for mobile Safari chrome and overscroll parity, and drop redundant `.octo-island` outer margin rules now owned by Basalt 3.10.5.
+- Adopt `<SheetBody>` (with `<SheetHeader>`) across Overview Bot/Space detail sheets, Memory reader TOC sheet, and Graph directory/inspector/table sheets, with opener focus restoration on close.
+- Harden narrow-viewport (`320px`) layout containment across CSS grids (`minmax(0, 1fr)`), `dvh` chart heights, responsive `KeyForm` permission columns, and popover date ranges.
+- Include dependency and security updates since `0.8.8` (`ws` `8.23.4`, `vite` `8.4.6`, `cf` `1.4.0`, `miniflare`, `@cloudflare/vite-plugin`, `oxc-parser`).
+
+### Fixed
+
+- Update expired `2027-01-02` key expiry fixture in `apps/web/src/server/routes/v1/me.test.ts`.
+
 ## 0.8.8 — 2026-12-29
 
 ### Performance
